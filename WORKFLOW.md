@@ -715,7 +715,7 @@ own docs described it on 2026-10-27:
 | Claude Code | `$feature`, `$service`, `$title`, named in `arguments:` | each skill's `allowed-tools`, written for you | `.mcp.json` |
 | GitHub Copilot | prompt files: `${input:feature:…}`; skills: `<FEAT-id>`, from the request | CLI: `copilot --allow-tool 'shell(loam:*)' --deny-tool 'shell(loam vouch)'`; VS Code: `"chat.tools.terminal.autoApprove": { "/^(npx )?loam (?!vouch\\b)/": true }` | `.mcp.json` (CLI and VS Code); the cloud agent's JSON is printed for the repository settings |
 | Codex | skills: `<FEAT-id>`, from the request | nothing to set: an installed `loam` runs inside Codex's sandbox | `.codex/config.toml`, read once the project is trusted |
-| OpenCode | commands: `$1`, which OpenCode fills; skills: `<FEAT-id>` | `"permission": { "bash": { "loam *": "allow", "loam vouch*": "ask" } }` in `opencode.json` — the last matching rule wins | `opencode.json`, under `mcp` |
+| OpenCode | commands: `$1`, which OpenCode fills; skills: `<FEAT-id>` | nothing to set: OpenCode runs every command unasked by default. What to set is an `ask` for `loam vouch` (**OpenCode**, below) | `opencode.json`, under `mcp` |
 
 Claude Code counts `$N` from zero, so a numbered `$1` took a command's second argument; named
 arguments have no index to get wrong. Hosts that fill in nothing — Cline, Kilo Code, Roo Code, and
@@ -744,6 +744,36 @@ never rewrites it. Its own comments say what a first task should confirm.
 target writes them. It used to write `.codex/skills/`, which Codex still loads, so each skill showed
 twice. A re-run of `loam init` for codex removes the copies there that loam wrote and nobody
 edited; an edited one is left in place, listed under `superseded` and named in the human output.
+
+**OpenCode** allows every command unless its config says otherwise, on both of its release lines,
+so `loam` runs without a rule. The rule worth adding makes `loam vouch` ask, because nothing in a
+skill stops it there: OpenCode reads neither `allowed-tools` nor `disallowed-tools`, and `vouch`'s
+refusal without a terminal gives way to `--yes`. The last matching rule wins, so the `vouch` rules
+come last. The `allow` pair matters only where the team's config asks before every shell command,
+and each rule has an `npx loam` twin for a repository that installs loam as a devDependency.
+OpenCode 1.x takes them in `opencode.json` as
+
+```json
+"permission": {
+  "bash": {
+    "loam *": "allow",
+    "npx loam *": "allow",
+    "loam vouch*": "ask",
+    "npx loam vouch*": "ask"
+  }
+}
+```
+
+2.x still reads that object, marked deprecated; its own spelling is the `permissions` list:
+
+```json
+"permissions": [
+  { "action": "shell", "resource": "loam *", "effect": "allow" },
+  { "action": "shell", "resource": "npx loam *", "effect": "allow" },
+  { "action": "shell", "resource": "loam vouch*", "effect": "ask" },
+  { "action": "shell", "resource": "npx loam vouch*", "effect": "ask" }
+]
+```
 
 **One copy for a mixed team.** `--tools agents` writes `.agents/skills/` alone, and Copilot,
 Codex and OpenCode all read it, as do Cursor, Gemini CLI, Zed and Roo Code. A host's own target adds

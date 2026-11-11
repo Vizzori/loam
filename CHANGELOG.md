@@ -25,6 +25,14 @@ generalises — lives where it is maintained: [SCHEMA.md](SCHEMA.md) for the rul
   is external to it and goes unchecked. `docs/RELEASE-READINESS.md` names the owner and repository
   the npm trusted publisher must match (repository tooling and docs, not shipped).
 
+### Fixed — WORKFLOW's OpenCode permission rule covers `npx loam` and says what it is for
+
+- The OpenCode row of WORKFLOW's host table said to allow `loam *`, which OpenCode already does by
+  default, and named no `npx loam` form, so its `vouch` rule missed the devDependency install. It
+  now says nothing is needed for loam to run, and a new **OpenCode** paragraph gives the rule that
+  makes `loam vouch` ask, with `npx loam` twins, in OpenCode 1.x's `permission` object and in 2.x's
+  `permissions` list. Documentation only; no code, flag or payload key changed.
+
 ## [0.2.0-alpha.20] - 2026-11-04
 
 Everything on `main` since `0.2.0-alpha.19`, none of it in the CLI's behaviour: the docs and comments
