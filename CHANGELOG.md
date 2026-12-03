@@ -10,6 +10,46 @@ case for a change — the alternative that was rejected, the defect it came from
 generalises — lives where it is maintained: [SCHEMA.md](SCHEMA.md) for the rule,
 [ROADMAP.md](ROADMAP.md) for the priority and its exit criteria, and the commit that landed it._
 
+### Added — `architecture/repos.yaml`: the docs repo can say where each service's code is checked out
+
+- New command `loam repo` with two verbs. `loam repo add <service> --remote <url> [--path <dir>]
+  [--subdir <dir>]` registers one service's repository in `architecture/repos.yaml`, creating the
+  file on first use; `--path` defaults to `../<repository name>` and must stay outside the docs
+  repo. `loam repo list` reports every entry with its checkout's `state` (`present`, `missing`,
+  `not-checkout`, `remote-mismatch`) and, for `missing`, the `clone` to make (`{remote, into}`),
+  plus `unregistered`, the services still owed an entry. loam never clones, fetches or pulls. Both
+  take `--json`; beside `command` and `verb`, `add` answers `{file, created, repo, warnings}` and
+  `list` `{file, exists, repos, problems, unregistered}`. A row's checkout `dir` and `codeRoot`, and
+  its clone's `into`, are absolute paths on this machine, as `doctor`'s docs `path` is; `path` is the
+  registry's own, relative to the docs repo. `--path` must be relative and stay outside the docs
+  repo — `add` refuses an absolute one, which in a hand-written entry is only the warning below.
+  Refusals use existing codes: `no-config`, `docs-missing`, `services-missing`, `invalid-option`,
+  `config-invalid`, `already-exists`, `docs-busy`, `commit-interrupted`, `merge-failed`,
+  `rollback-incomplete`. `add` commits through the journaled transaction every writer uses, with the
+  whole registration as its rerun.
+- `repo` is on the approved-verb list, and the `/loam-check` page names `loam repo add` in a fix
+  row, so the generated `loam-check` skill files' `allowed-tools:` gains `Bash(loam repo:*)` and
+  `Bash(npx loam repo:*)`. After upgrading, `loam doctor` reports `doctor.agent-files-stale` once
+  for those files — a warning `loam init` clears for every file still byte-identical to what loam
+  wrote. No other generated file changes.
+- **The file is a switch.** A docs repo without `architecture/repos.yaml` is graded exactly as
+  before. Once it exists, `loam validate` reports every service under `services/` without an entry
+  as `repo.unregistered` (error, on the service's own target, so `loam validate <id>` and `--service
+  <id>` from the docs repo raise it too — never on the target of the service a service repo is bound
+  to). The file's own faults ride the fleet target: `repo.registry-invalid`
+  and `repo.entry-invalid` (errors), `repo.path-inside` (error: a clone inside the docs repo is
+  invisible to an agent's code search), `repo.path-absolute` and `repo.undeclared` (warnings).
+  `validate --all --base` grades them when a branch edits the file; `validate --spine` hides the
+  whole `repo.*` family, as it hides every axis that is not a join on the map. None of them reads
+  the local clones.
+- `loam doctor` gains two warnings: `doctor.registry-invalid`, and `doctor.checkout-mismatch` for a
+  registered path holding something other than a clone of the registered remote. A path holding
+  nothing is not reported.
+- SCHEMA.md's `loam.json` section no longer says "no registry"; it names the new file, which has a
+  section of its own. Nothing about `loam.json` changed. No existing command, flag, code or payload
+  key changed; the commands that read code (`vouch`, `gherkin`, `verify`, `sources` in `validate`)
+  do not read the registry yet.
+
 ### Changed — the repository moved to `Vizzori/loam`
 
 - The GitHub repository moved from `ybotok/loam` to

@@ -439,6 +439,7 @@ const HIDDEN_SNAPSHOT = [
   "requirements.argument-stranded", "requirements.assertionless-scenario", "requirements.covered",
   "requirements.description-keyword", "requirements.examples-malformed", "requirements.examples-unbound", "requirements.examples-unreferenced",
   "requirements.missing-scenarios", "requirements.stepless-scenario",
+  "repo.entry-invalid", "repo.path-absolute", "repo.path-inside", "repo.registry-invalid", "repo.undeclared", "repo.unregistered",
   "scaffold.placeholder",
   "service.likec4-config-missing", "service.likec4-config-stray", "service.model-excluded", "service.model-unexcluded",
   "service.no-model", "service.no-requirement-delta", "service.no-spec",

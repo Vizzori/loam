@@ -208,6 +208,16 @@ export function permissionsPath(docsDir: DocsDir): string {
   return join(docsDir, "architecture", "permissions.yaml");
 }
 
+/**
+ * The fleet's repository registry — where each service's code is checked out.
+ * Beside the map rather than at the root because `architecture/` is the
+ * landscape target's directory: a `--base` run grades the registry exactly
+ * when a branch edits it, the way it grades the vocabularies beside it.
+ */
+export function reposPath(docsDir: DocsDir): string {
+  return join(docsDir, "architecture", "repos.yaml");
+}
+
 /** The fleet's capability vocabulary — beside the other two fleet documents, for the same reason. */
 export function capabilitiesPath(docsDir: DocsDir): string {
   return join(docsDir, "architecture", "capabilities.yaml");

@@ -125,6 +125,7 @@ const INVOCATIONS: Record<string, Invocation> = {
   new: { run: [["new", "FEAT-9", "--title", "A second feature", "--json"]] },
   open: { run: [["open", "--json"]] },
   rebase: { run: [["rebase", FEATURE, "--dry-run", "--json"]] },
+  repo: { run: [["repo", "list", "--json"]] },
   seed: { unexercised: "needs a fleet.yaml written for it; test/seed.test.ts owns that fixture" },
   show: { run: [["show", SERVICE, "--json"]] },
   status: { run: [["status", "--json"]] },

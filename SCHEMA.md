@@ -1093,7 +1093,9 @@ leads with `loam validate --all --spine`.
 
 The docs repo is one repository; each governed implementation boundary is represented by a code
 repository binding. Every one of them carries a **committed** `loam.json` at its root, and that file
-is the only thing joining them: there is no environment variable, no global config, no registry. A
+is the only binding that runs FROM a code repository: there is no environment variable and no global
+config. (The other direction — the docs repo stating where each service's code is checked out —
+is the optional `architecture/repos.yaml`, below; until 2026-12-02 this sentence said "no registry".) A
 command that finds no `loam.json` at or above its working directory refuses with `no-config` rather
 than guessing which system it is in. (Discovery walks upward from the cwd to the repository root,
 so running loam from a subdirectory works; `loam init` writes the file where it is standing.)
@@ -1172,6 +1174,57 @@ The committed bindings are also what `loam open` derives an editor workspace fro
 repo's `docsDir` is the join, so a `.code-workspace` naming the docs repo and every checkout bound
 to it can be generated — discovered by a shallow scan beside the docs repo and the repo the command
 runs in (`--root` replaces those roots) — rather than maintained by hand.
+
+## `architecture/repos.yaml` — where each service's code is checked out
+
+The binding above runs one way: each code repository names the docs repo, and the docs repo names
+none of them. So everything that reads code — vouching, generated Gherkin, a `sources` list — runs
+from inside that code's own checkout, and a fleet's people each lay their checkouts out differently.
+The registry is the other direction, stated once in the docs repo. It was added on 2026-12-02 and
+reverses this page's earlier "no registry" on purpose: the per-repository wiring stays, and nothing
+about it changes, but a person or an agent working from the docs repo can now be told where every
+service's code lives.
+
+```yaml
+payment-service:
+  remote: git@git.example.com:fleet/payment-service.git
+  path: ../payment-service            # relative to the docs repo, outside it
+billing:
+  remote: git@git.example.com:fleet/legacy-monolith.git
+  path: ../legacy-monolith
+  subdir: billing                     # one repository, several services
+  gherkinDir: src/test/resources/features
+  contracts: { openapi: build/openapi.yaml }
+```
+
+- **One entry per service id**, keyed by the id. `remote` and `path` are required and never
+  defaulted when the file is read; `loam repo add` writes the default `path`, `../<repository
+  name>`. `subdir`, `gherkinDir` and `contracts` are optional, and the last two mean what the
+  same `loam.json` fields mean, relative to the service's code root (the clone, or its `subdir`).
+  Unknown keys are tolerated.
+- **Checkouts are siblings of the docs repo.** A `path` inside the docs repo is an error
+  (`repo.path-inside`): a clone there is committed into the docs repo or ignored by it, and an
+  ignored directory is invisible to ripgrep — and so to every agent's code search. A path above
+  the docs repo is legal (a docs repo inside its one service's repository registers it at `..`).
+  An absolute path is a warning (`repo.path-absolute`), for the reason `doctor.docs-absolute` is.
+- **loam never clones, fetches or pulls.** `loam repo list` reports what is at each path on this
+  machine — `present`, `missing`, `not-checkout` or `remote-mismatch`, any of the clone's remotes
+  matching the registered one by host and path — and for `missing`, the clone to make. Whoever
+  works there runs it.
+- **The file is the switch.** With no `architecture/repos.yaml` nothing is graded and nothing
+  changes. Once it exists — even empty — every service under `services/` is owed an entry, and
+  `loam validate` reports each one without as `repo.unregistered`, an error on that service's own
+  target (never on the target of the service a service repo is bound to: its CI could not fix it).
+  The file's own faults ride the fleet target: `repo.registry-invalid`, `repo.entry-invalid`,
+  `repo.path-inside`, `repo.path-absolute`, and `repo.undeclared` for an entry naming a service
+  that neither `services/` nor the fleet map declares. None of these reads the local clones, so a
+  CI job that checks out only the docs repo grades exactly what a laptop does. `loam doctor` is
+  where the local state is graded: `doctor.registry-invalid`, and `doctor.checkout-mismatch` for a
+  path holding something other than a clone of the remote. A path holding nothing is silent — in a
+  large fleet each person clones the few services they work on.
+- It lives under `architecture/` rather than at the root so that `validate --all --base` grades it
+  exactly when a branch edits it, as it grades the vocabularies beside it. A branch that only
+  deletes an entry is the one case `--base` does not see; the unscoped run does.
 
 ## Conventions
 

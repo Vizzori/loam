@@ -10,7 +10,7 @@ checks it is given.
 
 No — but the tree does not show you why, and that gap is the real finding.
 
-- `src/cli.ts` is registration and nothing else. It makes 29 `register*` calls, which produce **31**
+- `src/cli.ts` is registration and nothing else. It makes 30 `register*` calls, which produce **32**
   commands — `migrate-openspec/migrate-openspec.ts` declares two (`audit-openspec` and
   `migrate-openspec`), and `subsystem/subsystem.ts` two (`subsystem` and `views`, one writer under
   two names), which is why `test/agents.test.ts` compares against
@@ -19,7 +19,7 @@ No — but the tree does not show you why, and that gap is the real finding.
   long as the pin existed, because the pin required a literal space before `commands` and this line
   wraps at exactly that point — a pin that can pass vacuously is worse than none, and that one now
   asserts it matched before it asserts what it matched.)
-- `src/commands/` owns the printing and the exit codes. Twenty-four of the twenty-nine command
+- `src/commands/` owns the printing and the exit codes. Twenty-five of the thirty command
   modules are packages; five sit loose as files (`dependencies`, `doctor`, `explore`,
   `instructions`, `open`), and `commands/policy/` holds the two things in that directory which are
   not commands.
@@ -47,7 +47,7 @@ compiler does not check.
 | Layer | Modules | Job |
 |---|---|---|
 | Entry | `src/cli.ts` | Register commands; decide the process exit |
-| Command | `src/commands/` — 29 command modules, 31 commands | Parse flags, refuse, print, set `process.exitCode` |
+| Command | `src/commands/` — 30 command modules, 32 commands | Parse flags, refuse, print, set `process.exitCode` |
 | Shared command policy | `commands/policy/` — `format.ts`, `gate.ts` | Wording and gating shared by 10 and 14 commands |
 | Core | `src/core/` | Compute and return. Never print, never exit |
 
@@ -80,7 +80,7 @@ parsed. If a second reader of the same claims appears, that is the seam to move.
 | L2 | `agent/` `document/` `staging/` | Parse one document kind into a record; the write path |
 | L3 | `repo/` | The read model over the docs tree, and the fan-in hub of the whole layer stack |
 | L4 | `c4/` `gherkin/` `glossary/` `openapi/` `openspec/` `provenance/` `workspace/` | Read and write one artifact family. Not "cheap": `c4/likec4.ts` is the most expensive module in the repo and sits here |
-| L5 | `asyncapi/` `brief/` `capabilities/` `deployment/` `links/` | One artifact family that needs another one first |
+| L5 | `asyncapi/` `brief/` `capabilities/` `checkout/` `deployment/` `links/` | One artifact family that needs another one first |
 | L6 | `explain/` `projection/` `usecases/` | One flow, projected onto the model |
 | L7 | `consumers/` `delta/` `dependencies/` `doctor/` `explore/` `mcp/` `pack/` `verify/` | One feature, and the whole-fleet reads |
 | L8 | `coherence/` `diff/` | Cross-artifact rules producing `Issue[]` / `Finding[]` |
@@ -132,8 +132,9 @@ and changes nothing). The nine packages the table had no row for
 | `core/asyncapi/` | the event contract axis; `asyncapi/merge/` is the delta path | kernel, openapi, repo |
 | `core/brief/` | the `loam adopt` brief: the deterministic half of adoption — which files, in which grammar, bound to which existing elements, and what will be checked (`checks/` beneath, the service's own use-case rows a module of their own); `map/` beneath is the write the fleet map is still owed | c4, kernel, obligations, repo, vocabulary |
 | `core/capabilities/` | the declared-capability vocabulary and the fleet rollup joined by `Capability:` | c4, document, kernel, repo |
+| `core/checkout/` | the repository registry, `architecture/repos.yaml`: where each service's code is checked out beside the docs repo, what is at that path on this machine (`probe`, two read-only git questions), and the `repo.*` findings `validate` grades. loam never clones | kernel, provenance, repo |
 | `core/deployment/` | the fleet TOPOLOGY axis: which deployment objects carry an obligation and who owns each, the `deployment/` document a FEATURE brings, and the slice of it one service runs in | c4, repo |
-| `core/doctor/` | the repository's own health: conflict markers, interrupted writes, a stale AGENTS.md | agent, c4, conflict-markers, docs, envelope, gherkin, kernel, projection, repo, staging |
+| `core/doctor/` | the repository's own health: conflict markers, interrupted writes, a stale AGENTS.md | agent, c4, checkout, conflict-markers, docs, envelope, gherkin, kernel, projection, repo, staging |
 | `core/delta/` | does the diff apply; `flows/` beneath wires a feature's service-local flows, the hop join behind `loam delta`'s use-case section, and what a feature's own fleet flows are graded against (capability and obligation vocabularies, the post-merge `Covers:` index), to the invocation's reads | c4, capabilities, document, fleet-context, obligations, repo, usecases |
 | `core/explain/` | `loam explain`'s lookup — a finding code, a refusal code or a concept term in, one discriminated explanation out | agent, brief |
 | `core/links/` | the corpus of authored documents loam reads links out of, and whether each link resolves | envelope, glossary, kernel, repo |
@@ -379,9 +380,9 @@ the workspace layout differs, and that part is already isolated.
     nothing else — no `package.json`, no workspace, no separate publish. That layout tracks how many
     artifacts you publish; you publish one `bin`, and `scripts/release-check.mjs` hard-asserts it.
     It is also the one option here that is not cheaply reversible.
-23. **Do not vertical-slice by command.** `core/envelope/json.ts` is imported by 82 of the 184
+23. **Do not vertical-slice by command.** `core/envelope/json.ts` is imported by 85 of the 189
     modules in `commands/` — the entry module of every command among them; `core/envelope/config.ts`
-    and `core/repo/repo.ts` by 4 and 36 of them. Slices would duplicate the hubs or produce a
+    and `core/repo/repo.ts` by 4 and 38 of them. Slices would duplicate the hubs or produce a
     `shared/` folder — which is what `src/core/` already is.
 24. **Do not add a dependency to express structure.** No `madge`, no `dependency-cruiser`, no
     boundaries plugin. `oxlint` already ships the one rule that matters.

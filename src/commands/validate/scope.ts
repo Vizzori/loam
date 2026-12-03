@@ -37,7 +37,7 @@ import { serviceTreePath, type DocsDir } from "../../core/kernel/ids/dirs.js";
 import { readOpenapi } from "../../core/openapi/doc.js";
 import { capabilityDocsDir, glossaryDir } from "../../core/repo/authored/paths.js";
 import type { ServiceEntry } from "../../core/repo/entries.js";
-import { agentsPath, capabilitiesPath, obligationsPath, permissionsPath, servicePathsAt } from "../../core/repo/paths.js";
+import { agentsPath, capabilitiesPath, obligationsPath, permissionsPath, reposPath, servicePathsAt } from "../../core/repo/paths.js";
 import type { Finding } from "../../core/vocabulary/report.js";
 import { contractOf } from "./service/api.js";
 import { spineFindings } from "./service/spine.js";
@@ -68,6 +68,8 @@ const CARRIED: readonly { carries: (code: string) => boolean; by: (docsDir: Docs
   // did not edit the file did not move it — `loam doctor` is where a binary
   // upgrade is noticed, not every map PR that happens to follow one.
   { carries: (code) => code === "agents.stale" || code === "docs.binary-behind", by: (d) => [agentsPath(d)] },
+  // The registry's own findings; `repo.unregistered` rides the service targets, never this one.
+  { carries: (code) => code.startsWith("repo."), by: (d) => [reposPath(d)] },
 ];
 
 /** What the scoped landscape grade needs from the run. */

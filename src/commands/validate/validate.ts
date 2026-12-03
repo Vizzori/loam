@@ -43,6 +43,7 @@ import { ambiguousTarget, capDetails, guarded, summary, unverifiableSubjects } f
 import { emitValidateReport } from "./render/emit.js";
 import { applySpineLens, SPINE_REFUSES_FEATURE } from "./lens/spine.js";
 import { spineMeter } from "./lens/joins.js";
+import { registryGrades } from "./fleet/registry.js";
 
 interface ValidateOptions {
   service?: string;
@@ -133,6 +134,8 @@ export function registerValidate(program: Command): void {
         config.service === service ? process.cwd() : undefined;
       // What loam itself wrote into that repository, which no `sources` list owes a reading of.
       const loamOwned = loamOwnedFiles(config);
+      // architecture/repos.yaml: its own findings ride the landscape, `repo.unregistered` each service.
+      const registry = registryGrades(docsDir, config.service);
 
       /**
        * One service target, from a name the enumeration or the grammar approved.
@@ -156,7 +159,7 @@ export function registerValidate(program: Command): void {
             ...(land === undefined ? {} : { preloaded: land }),
             landscapeReported,
           }),
-        );
+        ).then(registry.service);
       /** One feature target; `land` as above, and left undefined it means "load it if you need it". */
       const featureTarget = (feature: FeatureEntry, land?: LoadedDoc | null): Promise<TargetReport> =>
         guarded({ kind: "feature", id: feature.id }, docsDir, () => validateFeature(docsDir, feature, land, fleet));
@@ -229,6 +232,7 @@ export function registerValidate(program: Command): void {
             // read as prose and produces no join to fail.
             const behind = binaryBehindFinding(agentsText, LOAM_VERSION);
             if (behind !== null) landscape.findings.push(behind);
+            landscape.findings.push(...(await registry.fleet(land, enumerated)));
             if (scope !== null) {
               landscape.findings = await scopedLandscapeFindings(landscape.findings, {
                 docsDir, scope, land, services: enumerated, fleet,

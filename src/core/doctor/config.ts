@@ -19,6 +19,9 @@ import { errorText, loadFile } from "../c4/likec4.js";
 import { gradeLinks, renderedViews } from "../c4/project/architecture.js";
 import type { DocsDir } from "../kernel/ids/dirs.js";
 import { conflictMarkerLines } from "../conflict-markers.js";
+import { probeCheckout } from "../checkout/probe.js";
+import { checkoutDir, readRegistry, REPOS_FILE } from "../checkout/registry.js";
+import { inOrder } from "../kernel/concurrency.js";
 import { type DoctorFinding, type DoctorReport } from "./report.js";
 
 export interface ConfigInspection {
@@ -70,6 +73,43 @@ export async function canAccess(path: string, mode: number): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * The repository registry, when there is one: unreadable, or a registered path
+ * holding something other than the clone it names — the surprises. A path
+ * holding NOTHING is silent: in a large fleet a person clones the few services
+ * they work on, and a warning per uncloned one would bury every other line
+ * doctor prints. `loam repo list` is where the whole state is listed.
+ */
+export async function inspectRegistry(docsDir: DocsDir, findings: DoctorFinding[]): Promise<void> {
+  const read = await readRegistry(docsDir);
+  if (read.kind === "absent") return;
+  if (read.kind === "invalid") {
+    findings.push({
+      severity: "warning",
+      code: "doctor.registry-invalid",
+      message: `${REPOS_FILE} cannot be read: ${read.problem}`,
+      fix: `Repair ${REPOS_FILE} (\`loam validate --all\` reports it as \`repo.registry-invalid\`), or delete it to switch the registry off.`,
+    });
+    return;
+  }
+  const probed = await inOrder(read.entries, async (entry) => {
+    const dir = checkoutDir(docsDir, entry);
+    return { entry, dir, found: await probeCheckout(dir, entry.remote) };
+  });
+  for (const { entry, dir, found } of probed) {
+    if (found.state !== "not-checkout" && found.state !== "remote-mismatch") continue;
+    const what = found.state === "not-checkout"
+      ? found.detail
+      : `${dir} is a clone of ${found.remotes.length === 0 ? "no remote at all" : found.remotes.join(", ")}, not ${entry.remote}`;
+    findings.push({
+      severity: "warning",
+      code: "doctor.checkout-mismatch",
+      message: `${REPOS_FILE} places '${entry.service}' at ${entry.path}, and ${what} — commands that read its code would read the wrong tree.`,
+      fix: `Move what is at ${dir} aside and \`git clone ${entry.remote} ${dir}\`, or correct the \`path\` of '${entry.service}' in ${REPOS_FILE}.`,
+    });
   }
 }
 
