@@ -37,7 +37,7 @@ import { type ActionRow, type Emission } from "../src/commands/gherkin/reconcile
 import { parseRequirements } from "../src/core/document/parse.js";
 import { LOAM_VERSION } from "../src/core/envelope/version.js";
 import { planEmission } from "../src/core/gherkin/emit.js";
-import { featureFilesUnder } from "../src/core/gherkin/stale.js";
+import { featureFilesUnder } from "../src/core/gherkin/stamp.js";
 import { SPEC_AXES } from "../src/core/repo/paths.js";
 import { stageWrites, swapStaged } from "../src/core/staging/commit.js";
 import { COMMIT_INTENT } from "../src/core/staging/interrupted.js";

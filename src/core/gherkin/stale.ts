@@ -11,18 +11,17 @@
  * under it changing.
  */
 import { existsSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
+import { readFile } from "node:fs/promises";
+import { relative, sep } from "node:path";
 import type { PathableService } from "../kernel/ids/service.js";
 import { isFeatureId } from "../kernel/ids/feature.js";
 import { listFeatures } from "../repo/repo.js";
 import type { FeatureEntry } from "../repo/entries.js";
-import { entryIs, markDescended } from "../repo/tree/fs.js";
 import type { FleetContext } from "../fleet-context.js";
 import type { Finding } from "../vocabulary/report.js";
 import { UnsafePathError } from "../kernel/path-safety.js";
 import { LOAM_VERSION } from "../envelope/version.js";
-import { gherkinRoot, scenarioDigest } from "./stamp.js";
+import { featureFilesUnder, gherkinRoot, scenarioDigest } from "./stamp.js";
 import { axisLabel, emissionInput, planEmission, type ByAxis } from "./emit.js";
 import { featureSegments, handEdits, parseStampedFeature, type FeatureSegments, type StampedFeature } from "./read.js";
 import type { DocsDir } from "../kernel/ids/dirs.js";
@@ -62,7 +61,7 @@ interface SuiteFile {
  * rewrite. A tag naming no active feature (the feature was archived, or
  * abandoned) gets no exemption: the living spec is all there is to answer to.
  *
- * Four warnings, one per way the suite and the spec can disagree:
+ * Five warnings, one per way the suite and the spec can disagree:
  *
  * - `gherkin.missing` — a living scenario whose digest no stamped scenario of
  *   its axis carries: the suite has no test for these words.
@@ -78,6 +77,9 @@ interface SuiteFile {
  *   current words, is not what this loam writes for those words
  *   ({@link suiteEdits}). An in-flight file is graded here too, against its own
  *   feature's delta.
+ * - `gherkin.other-version` — the same difference in a file another loam
+ *   version stamped, where an emitter change between the two versions and a
+ *   hand edit read alike ({@link otherVersionFinding}).
  *
  * Digests are content identity within one service and one axis, deliberately:
  * two identically-worded scenarios of one service's one axis share one digest,
@@ -183,14 +185,14 @@ export async function gherkinFindings(ctx: SuiteContext): Promise<Finding[]> {
       });
     }
   }
-  const { edits, uncompared } = await suiteEdits(ctx, { suite, living, features });
-  for (const edit of edits) findings.push(editedFinding(ctx.service, edit));
+  for (const edit of await suiteEdits(ctx, { suite, living, features })) {
+    findings.push(edit.stampedBy === LOAM_VERSION ? editedFinding(ctx.service, edit) : otherVersionFinding(ctx.service, edit));
+  }
   if (findings.length === 0) {
-    const older = uncompared === 0 ? "" : `; ${uncompared} stamped by another loam version, not compared for hand edits until regenerated`;
     findings.push({
       severity: "ok",
       code: "gherkin.current",
-      message: `${ctx.service}: generated gherkin current (${suite.length} file(s), ${stampedScenarios} stamped scenario(s) agree with the living specs${older})`,
+      message: `${ctx.service}: generated gherkin current (${suite.length} file(s), ${stampedScenarios} stamped scenario(s) agree with the living specs)`,
     });
   }
   return findings;
@@ -200,6 +202,14 @@ export async function gherkinFindings(ctx: SuiteContext): Promise<Finding[]> {
 export interface GeneratedEdit {
   /** Repo-relative path. */
   rel: string;
+  /**
+   * The loam version the file's stamp names. The running one's, and the
+   * difference is a hand edit (`gherkin.edited`). Any other, and it may as well
+   * be that emitter's own bytes — nothing in the file tells the two apart
+   * (`gherkin.other-version`). Either way the runner tests words this loam
+   * would not have written for the spec, so verify withholds both alike.
+   */
+  stampedBy: string;
   /** The in-flight feature the file answers to, or null for the living specs. */
   owner: string | null;
   /**
@@ -215,9 +225,10 @@ export interface GeneratedEdit {
 }
 
 /**
- * The suite's hand edits, for a caller that has not read it already —
- * `loam verify --results`, which must not confirm a claim on a run of words
- * the spec never held. Empty wherever {@link gherkinFindings} is silent.
+ * The suite's differences from this loam's emission — hand edits, and the
+ * other-version files nobody can clear of one — for a caller that has not read
+ * it already: `loam verify --results`, which must not confirm a claim on a run
+ * of words the spec never held. Empty wherever {@link gherkinFindings} is silent.
  */
 export async function generatedEdits(ctx: SuiteContext): Promise<GeneratedEdit[]> {
   if (ctx.repoDir === undefined) return [];
@@ -231,7 +242,7 @@ export async function generatedEdits(ctx: SuiteContext): Promise<GeneratedEdit[]
   if (!existsSync(root)) return [];
   const suite = await readSuite(root, ctx.repoDir);
   const living = await emissionInput(ctx);
-  return (await suiteEdits(ctx, { suite, living, features: await listFeatures(ctx.docsDir, {}, ctx.fleet) })).edits;
+  return suiteEdits(ctx, { suite, living, features: await listFeatures(ctx.docsDir, {}, ctx.fleet) });
 }
 
 /** One emission plan, read back the way the files on disk are. */
@@ -249,12 +260,21 @@ interface PlanRead {
  * names current words; a scenario whose body moved is `gherkin.stale`'s, and
  * `./read.ts`'s `handEdits` skips it rather than call it an edit.
  *
- * Only a file stamped by THIS version is compared. An emitter change between
- * releases rewrites bytes nobody touched, and grading an older file against
- * newer output would accuse every file in the suite at once. The skip is
- * counted rather than silent: `gherkin.current` says how many files it did not
- * compare, because a suite nobody regenerated since the upgrade is a suite this
- * check is not looking at.
+ * EVERY stamped file is compared, whichever loam stamped it. The stamp line is
+ * not part of the comparison (`./read.ts`'s `featureSegments` cuts below it),
+ * so a file another version wrote reads clean whenever the two emitters agree
+ * on its words — the common case across a release. Where they do not, the
+ * difference is reported against the version it carries (`stampedBy`) rather
+ * than as an edit: an emitter change rewrites bytes nobody touched, and
+ * calling that `gherkin.edited` would accuse every file in the suite at once.
+ *
+ * Once, a file stamped by any other version was not compared at all, and the
+ * skip was counted only in `gherkin.current`'s message, which is not emitted
+ * beside any other finding. So a hand-edited file whose stamp
+ * line was changed to `v0.0.1` was compared by nothing: `validate` printed a
+ * `gherkin.missing` elsewhere and no word about it, and `verify --results`
+ * confirmed the edited scenario on a green run. The stamp is text, and a check
+ * a stamp can switch off is one the author of the file decides.
  *
  * The reference follows the staleness half's carve-out: a file tagged with a
  * feature in flight is compared with that feature's delta as `loam gherkin
@@ -267,7 +287,7 @@ interface PlanRead {
 async function suiteEdits(
   ctx: SuiteContext,
   read: { suite: SuiteFile[]; living: ByAxis; features: FeatureEntry[] },
-): Promise<{ edits: GeneratedEdit[]; uncompared: number }> {
+): Promise<GeneratedEdit[]> {
   const plans = new Map<string, PlanRead>();
   const plan = async (owner: FeatureEntry | undefined, tag: string | undefined): Promise<PlanRead> => {
     const key = `${owner?.id ?? ""}|${tag ?? ""}`;
@@ -285,14 +305,9 @@ async function suiteEdits(
     return out;
   };
   const edits: GeneratedEdit[] = [];
-  let uncompared = 0;
   for (const { rel, text, file } of read.suite) {
     const disk = featureSegments(text);
     if (disk === null) continue;
-    if (file.version !== LOAM_VERSION) {
-      uncompared += 1;
-      continue;
-    }
     const owner = read.features.find((f) => file.tags.includes(f.id));
     const reference = await plan(owner, owner?.id ?? file.tags.find((t) => isFeatureId(t)));
     const req = `${file.tags.includes("architecture") ? "arch" : "business"}\n${file.featureName ?? ""}`;
@@ -301,13 +316,14 @@ async function suiteEdits(
     if (!found.header && touched.length === 0) continue;
     edits.push({
       rel,
+      stampedBy: file.version,
       owner: owner?.id ?? null,
       digests: touched.map((s) => s.digest),
       scenarios: touched.map((s) => s.name),
       header: found.header,
     });
   }
-  return { edits, uncompared };
+  return edits;
 }
 
 /**
@@ -334,6 +350,31 @@ function editedFinding(service: PathableService, edit: GeneratedEdit): Finding {
   };
 }
 
+/**
+ * `gherkin.other-version`: a file another loam stamped, whose text this loam
+ * does not emit for its words. Not `gherkin.edited` — the release between the
+ * two may have changed the emitter, and the file cannot say — and not silence
+ * either, because a hand edit under a rewritten stamp reads exactly the same.
+ * Regenerating settles it both ways at once: afterwards the file is this loam's
+ * emission and every later edit is `gherkin.edited`'s.
+ */
+function otherVersionFinding(service: PathableService, edit: GeneratedEdit): Finding {
+  const regen = edit.owner === null ? `loam gherkin --service ${service}` : `loam gherkin ${edit.owner}`;
+  const reference = edit.owner === null ? "the living specs" : `${edit.owner}'s delta`;
+  return {
+    severity: "warn",
+    code: "gherkin.other-version",
+    subject: service,
+    message:
+      `${service}: ${edit.rel}: stamped by loam v${edit.stampedBy}, and differs from what loam v${LOAM_VERSION} emits from ${reference}` +
+      `${edit.header ? ", above its first scenario" : ""} — an emitter change between the two versions or an edit by hand; ` +
+      `nothing in the file tells which. Until \`${regen}\` regenerates it, \`loam verify --results\` will not confirm ` +
+      `${edit.header ? "any scenario in it" : edit.scenarios.length === 1 ? "this scenario" : `these ${edit.scenarios.length} scenarios`}.`,
+    details: edit.scenarios,
+    text: { detailPrefix: "- " },
+  };
+}
+
 /** Every stamped `.feature` under `root`, read and parsed once. Unstamped files are not loam's, and are absent. */
 async function readSuite(root: string, repoDir: string): Promise<SuiteFile[]> {
   const out: SuiteFile[] = [];
@@ -349,42 +390,4 @@ async function readSuite(root: string, repoDir: string): Promise<SuiteFile[]> {
     });
   }
   return out;
-}
-
-/**
- * Every `.feature` file at or under `root`, sorted by repo-relative path —
- * enumeration is part of the output contract, so the order cannot depend on
- * the filesystem's. Dot-entries are skipped, like every other walk in loam.
- *
- * Symlinks are FOLLOWED, through `repo/tree/fs.ts`'s `entryIs` — the rule
- * every enumeration shares (brief/brief.ts's `hasEntry` too), for the same
- * reason. A `Dirent` from `readdir(withFileTypes)` never follows one, so
- * `isFile()` and `isDirectory()` are both false for a
- * symlinked `.feature`: it was invisible to the orphan scan (`loam gherkin`
- * left it behind forever) and invisible to the staleness scan (it graded as no
- * coverage at all). Composing a suite out of links is legitimate, so they are
- * followed rather than refused, and a dangling one is skipped exactly as an
- * absent file is.
- */
-export async function featureFilesUnder(root: string): Promise<string[]> {
-  const out: string[] = [];
-  // Following links means a cycle is now possible; every directory is entered
-  // once by its resolved path (`markDescended`), so a loop terminates instead
-  // of hanging.
-  const entered = new Set<string>();
-  const walk = async (dir: string): Promise<void> => {
-    if (!markDescended(dir, entered)) return;
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
-      if (entry.name.startsWith(".")) continue;
-      const abs = join(dir, entry.name);
-      if (entryIs(dir, entry, "dir")) await walk(abs);
-      else if (entry.name.endsWith(".feature") && entryIs(dir, entry, "file")) out.push(abs);
-    }
-  };
-  await walk(root);
-  return out.sort((a, b) => {
-    const ra = a.split(sep).join("/");
-    const rb = b.split(sep).join("/");
-    return ra < rb ? -1 : ra > rb ? 1 : 0;
-  });
 }

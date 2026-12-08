@@ -20,7 +20,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { type PlannedFeature } from "../../core/gherkin/emit.js";
 import { parseStampedFeature, type StampedFeature } from "../../core/gherkin/read.js";
-import { featureFilesUnder } from "../../core/gherkin/stale.js";
+import { featureFilesUnder } from "../../core/gherkin/stamp.js";
 import { isPathInside, resolveInside } from "../../core/kernel/path-safety.js";
 
 /**

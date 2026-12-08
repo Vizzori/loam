@@ -69,4 +69,5 @@ Gemini spells them `/loam:adopt`, Amazon Q `@loam-adopt`, a skills-only host `$l
 | `content.stale` | warn: the spec's words changed after the vouch | `loam vouch --pack`, read, re-vouch |
 | `gherkin.stale`, `gherkin.missing` | warn: the generated suite is behind the scenarios | `loam gherkin --service <id>`; never hand-edit it |
 | `gherkin.edited` | warn: a generated file was edited by hand — `verify --results` will not confirm its edited scenarios | regenerate; to change what is tested, change the spec |
+| `gherkin.other-version` | warn: a generated file another loam version stamped is not what this loam emits — an emitter change or a hand edit; `verify --results` will not confirm those scenarios | regenerate, run the suite again |
 | `gate.feature-unverified` | warn: a feature touching you has nothing confirmed | `/loam-verify <FEAT>` |

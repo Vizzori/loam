@@ -122,8 +122,9 @@ const MAP_REST = `- \`loam validate --service <id>\` grades one service's own ax
   Run inside the service's own repo, once a generated suite exists under
   \`<gherkinDir>/loam/\`, it also grades that suite against the living specs:
   \`gherkin.missing\`, \`gherkin.stale\`, \`gherkin.orphaned\`, and \`gherkin.edited\`
-  for a file whose text is not what this loam emits for it. A service that never
-  ran \`loam gherkin\` stays quiet — that whole family is conditional on the suite
+  for a file whose text is not what this loam emits for it — \`gherkin.other-version\`
+  when another loam version stamped the file, since an emitter change and an edit
+  then read alike. A service that never ran \`loam gherkin\` stays quiet — that whole family is conditional on the suite
   existing here — and a file tagged with a feature still in flight answers to
   that feature, not to the living spec it has not merged into yet.
 - \`loam validate --feature <id>\` grades a change's three axes against each other and

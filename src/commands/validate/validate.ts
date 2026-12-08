@@ -129,8 +129,18 @@ export function registerValidate(program: Command): void {
       // `sources` are paths into a service's own repository, so they only mean
       // something when loam is standing in that repository — which is exactly
       // what loam.json's `service` records.
+      //
+      // The repo root, never the cwd — `gherkin`'s, `tasks`'s, `vouch`'s and
+      // `verify`'s reason. `config.root` is the directory loam.json was FOUND
+      // in, and discovery walks upward. Off `process.cwd()`, the same tree
+      // validated from `src/deep/` resolved the generated suite to
+      // `src/deep/features/loam/`, found nothing, and dropped every `gherkin.*`
+      // finding — `gherkin.edited` among them — while `sources:`, the recorded
+      // evidence pins (`evidence.*`) and the build's contract output resolved
+      // against the subdirectory too: a run from the root warned, the same run
+      // one directory down reported the service clean.
       const repoOf = (service: string): string | undefined =>
-        config.service === service ? process.cwd() : undefined;
+        config.service === service ? (config.root ?? process.cwd()) : undefined;
       // What loam itself wrote into that repository, which no `sources` list owes a reading of.
       const loamOwned = loamOwnedFiles(config);
 

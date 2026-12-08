@@ -10,6 +10,51 @@ case for a change — the alternative that was rejected, the defect it came from
 generalises — lives where it is maintained: [SCHEMA.md](SCHEMA.md) for the rule,
 [ROADMAP.md](ROADMAP.md) for the priority and its exit criteria, and the commit that landed it._
 
+### Fixed — a generated file stamped by another loam version is compared, and `gherkin.other-version` reports it
+
+One finding code was added, `gherkin.other-version` (warn). No flag and no payload key was added.
+
+- **`loam validate --service`, run in the service repo, compares every generated file with what
+  this loam emits, whichever version its stamp line names.** Before, a file stamped by any other
+  version was not compared at all, and the count of skipped files appeared only inside
+  `gherkin.current`'s message, which is not printed beside any other finding. Rewriting a hand-edited
+  file's stamp to `v0.0.1` therefore hid the edit from every check. Now a file whose text matches
+  this loam's emission reads clean whatever its stamp says, so an upgrade that left the emitter alone
+  reports nothing. A file another version stamped whose text differs is `gherkin.other-version`,
+  naming the file and, in `details[]`, the scenarios. It is not `gherkin.edited`, because an emitter
+  change between two releases looks the same as an edit. A suite that used to read
+  `gherkin.current` with such a file now warns `gherkin.other-version` instead, and
+  `gherkin.current`'s message no longer carries a count of skipped files. Under `--strict`, a suite
+  that differs from this loam's emission under an older stamp now fails the run until `loam gherkin`
+  regenerates it.
+- **`loam verify <FEAT> --service <id> --results <report>` withholds a runner confirmation of a
+  scenario in such a file**, as it does for an edited one. The claim is recorded `unconfirmed`, with
+  `answered_by: runner` and a note naming the file, the version its stamp names and the regeneration.
+  Because those files are now compared, the existing `repository-unavailable` refusal for a delta
+  that is not UTF-8 also applies when the only files tagged with that feature carry an older stamp.
+
+### Fixed — `loam validate --service` run from a subdirectory grades the same repository as from its root
+
+- loam.json discovery walks upward, but `validate` resolved the service repository from the current
+  directory. A run from `src/deep/` found no generated suite there and dropped every `gherkin.*`
+  finding, `gherkin.edited` among them. It also resolved `sources:` paths, the evidence pins behind
+  `evidence.*` and the build's contract output (`contracts.openapi`) against the subdirectory. The
+  repository is now the directory loam.json was found in, as `gherkin`, `tasks`, `vouch` and
+  `verify` already resolved it. The exit code can change in both directions. A run from a
+  subdirectory no longer fails on `sources.path-missing` for paths that exist from the repository
+  root. It now reports the `gherkin.*` warnings it used to drop, so under `--strict` it fails exactly
+  when a run from the root does. No code, flag or payload key changed.
+
+### Fixed — `loam tasks` reads a stamped `.feature` file anywhere under `<gherkinDir>/loam/`
+
+- The packet read stamps only from the files directly in `<gherkinDir>/loam/`, while
+  `loam validate` and `loam verify --results` walked the whole directory. A stamped file moved into a
+  subdirectory counted as coverage for those two, but `tasks` sent its scenario back to `generate`.
+  The packet now reads the same files they do, with the same rules: symlinks followed, dot-entries
+  skipped. A directory under `<gherkinDir>/loam/` that cannot be opened is no longer skipped: the
+  packet's `stamps` reads `unknown`, as it already did for an unreadable root. No code, flag or
+  payload key changed.
+
 ## [0.2.0-alpha.21] - 2026-12-08
 
 Everything on `main` since `0.2.0-alpha.20`: LikeC4 moves to 1.61.1, which needs **Node.js 22.23.3 or

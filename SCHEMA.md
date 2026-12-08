@@ -2540,7 +2540,7 @@ fires only where the repo is known AND `<gherkinDir>/loam/` exists — a service
 has not opted in, and stays quiet. The living specs are the reference; digests decide content,
 requirement names decide identity, and every comparison is axis-scoped (the two spec files are two
 namespaces: an arch scenario's integration test is not answered by a business `.feature` spelling
-the same words). Four warnings — never gates, `--strict` is the CI escalation — plus
+the same words). Five warnings — never gates, `--strict` is the CI escalation — plus
 `gherkin.current` (ok) when a suite exists and agrees:
 
 - `gherkin.missing` — a living scenario whose digest no stamped scenario carries: the suite has no
@@ -2555,13 +2555,21 @@ the same words). Four warnings — never gates, `--strict` is the CI escalation 
   weakened or inverted `Then`, an added step or scenario, or a `Background` above them all is named
   — none of which moves a digest. Scenarios are matched by digest across the whole emission, so a
   file renamed or moved by hand, or one whose requirement an in-flight delta renamed, is still
-  compared. Only a file stamped by the running version is compared (an older emitter's bytes are not
-  an edit; `gherkin.current` counts the files it skipped), a scenario whose digest moved is
+  compared. A file is compared whichever loam stamped it — the stamp line itself is not part of the
+  comparison — and only a file stamped by the running version is called edited; a scenario whose digest moved is
   `gherkin.stale`'s rather than an edit, and what no digest covers is not graded as one: a
   scenario's title, and the requirement's prose — the feature description, compared by structure
   only. An in-flight file is compared with its feature's delta. `loam verify --results` then refuses to confirm the edited scenarios.
   Step definitions are not compared: they are the team's code, and one that checks less than its
   step says stays invisible to this check.
+- `gherkin.other-version` — the same difference in a file ANOTHER loam version stamped. An emitter
+  change between two releases rewrites bytes nobody touched, so this is not called an edit; but a
+  hand edit under a stamp line rewritten to an older version reads exactly the same, so it is not
+  silence either. A file the two emitters agree on is not reported: an upgrade that left the
+  emitter alone fires nothing. `loam verify --results` withholds those scenarios as it does edited
+  ones, and one regeneration settles both questions. (Before this, a file stamped by any other
+  version was not compared at all, and the count of skipped files lived only in
+  `gherkin.current`'s message — which is not emitted beside any other finding.)
 
 A digest is content identity within an axis, deliberately: two identically-worded scenarios of one
 axis share one, and one stamped copy covers both. A file tagged with a feature still **in flight**
@@ -3702,7 +3710,8 @@ carry, the repository can: in federated mode (`--service`, run in the service re
 suite is re-emitted in memory and compared with the files on disk — the comparison behind
 `gherkin.edited` — and a runner confirmation of a scenario whose generated text was edited by hand
 (a weakened or inverted `Then` keeps its digest and its step count) is withdrawn to `unconfirmed`,
-the note naming the file and its regeneration. Step definitions are not compared; they are the
+the note naming the file and its regeneration. A file another loam version stamped whose text this
+loam does not emit (`gherkin.other-version`) is withheld the same way, whatever its stamp says. Step definitions are not compared; they are the
 team's code.
 
 `--results` OWNS every `scenario.tested` claim **in the same run**: an answers-file entry for one is

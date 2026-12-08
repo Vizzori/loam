@@ -10,9 +10,17 @@
  * the only reason a packet looks at the service repository at all.
  *
  * The resolution is `loam gherkin`'s own — `gherkinRoot` for the directory,
- * `parseStampedFeature` for the bytes — because a second spelling of either
- * would let the packet grade a suite the emitter does not own, or miss one it
- * does.
+ * `featureFilesUnder` for the files in it, `parseStampedFeature` for the bytes —
+ * because a second spelling of any of them would let the packet grade a suite
+ * the emitter does not own, or miss one it does. The walk was once a second
+ * spelling: this module read the root's own entries while `loam validate` and
+ * `loam verify --results` walked the whole tree, so a stamped file moved into
+ * `loam/sub/` was coverage to both and `generate` here.
+ *
+ * A stamp moves a unit between two OPEN stages and never closes one — `done`
+ * is the verification record's (`./record.ts`). So a stamped file written by
+ * hand is read here exactly as an emitted one: whether its words are the
+ * spec's is `gherkin.edited`'s question, asked where a run would be credited.
  *
  * TWO ABSENCES, KEPT APART. A root directory that is not there means the suite
  * has not been generated: the stamps ARE readable and the set is empty, so every
@@ -22,10 +30,9 @@
  * could not look" are opposite facts, and only one of them is a task list.
  */
 import { existsSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readFile } from "node:fs/promises";
 import { parseStampedFeature } from "../gherkin/read.js";
-import { gherkinRoot } from "../gherkin/stamp.js";
+import { featureFilesUnder, gherkinRoot } from "../gherkin/stamp.js";
 
 /** Which repository's suite to read, as loam.json describes it. */
 export interface GherkinBinding {
@@ -59,18 +66,18 @@ export async function readStamps(binding: GherkinBinding): Promise<StampReading>
   }
   if (!existsSync(root)) return { state: "read", digests: new Set(), service: binding.service };
   const digests = new Set<string>();
-  let entries;
+  let files: string[];
   try {
-    entries = await readdir(root, { withFileTypes: true });
+    files = await featureFilesUnder(root);
   } catch {
-    // The directory is there and will not open. Unreadable is not empty.
+    // A directory of the suite is there and will not open. Unreadable is not
+    // empty, and a partial walk would read the rest as never generated.
     return unknown;
   }
-  for (const entry of entries) {
-    if (entry.isDirectory() || !entry.name.endsWith(".feature")) continue;
+  for (const file of files) {
     let text: string;
     try {
-      text = await readFile(join(root, entry.name), "utf8");
+      text = await readFile(file, "utf8");
     } catch {
       // One unreadable file under a readable root: the rest of the suite still
       // answers, and a file loam cannot read carries no stamps it may credit.
