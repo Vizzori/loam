@@ -10,6 +10,13 @@ case for a change — the alternative that was rejected, the defect it came from
 generalises — lives where it is maintained: [SCHEMA.md](SCHEMA.md) for the rule,
 [ROADMAP.md](ROADMAP.md) for the priority and its exit criteria, and the commit that landed it._
 
+## [0.2.0-alpha.21] - 2026-12-08
+
+Everything on `main` since `0.2.0-alpha.20`: LikeC4 moves to 1.61.1, which needs **Node.js 22.23.3 or
+newer**, and the repository's links name `Vizzori/loam`. Still a prerelease on the `alpha` line. When
+this version was cut, `alpha` and `latest` both named `0.2.0-alpha.20`, so a repository on either
+takes this section alone. `npm view @ybotok/loam dist-tags` is the record of what installs.
+
 ### Changed — LikeC4 1.61.1, and Node.js 22.23.3 or newer
 
 - The direct `likec4` dependency moves from the exact pin `1.59.2` to the exact pin `1.61.1`.
