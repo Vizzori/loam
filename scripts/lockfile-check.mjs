@@ -21,7 +21,7 @@
  * checkout's own `node_modules` out of it, since a real `npm ci` in place
  * deletes that directory first. Measured 2026-10-10 on macOS with npm 11.8:
  * cafb4d8's lockfile exits 1 naming both packages; d92bf57's exits 0 in about
- * a second. That measurement held for npm 11 only: npm 10 (Node 22.22.3, the
+ * a second. That measurement held for npm 11 only: npm 10 (Node 22.22.3, then the
  * CI floor) installed cafb4d8's lockfile without a word, so npm's verdict is a
  * property of the npm asked, not of the file. `missingFromLock` therefore reads
  * the file first, the same on every host, and npm is asked second.
@@ -71,7 +71,7 @@ export function resolveNpm() {
  *
  * Why this exists beside asking npm: the verdict `npm ci --dry-run` gives
  * depends on WHICH npm answers. npm 11 (Node 24, what the release workflow
- * runs) refuses cafb4d8's lockfile; npm 10 (Node 22.22.3, the CI floor)
+ * runs) refuses cafb4d8's lockfile; npm 10 (Node 22.22.3, then the CI floor)
  * accepted the very same file — CI run 38047258912 went red on exactly that,
  * the test expecting a refusal and npm 10 installing happily. A preflight run
  * on a Node 22 machine would therefore have passed the lockfile that broke the

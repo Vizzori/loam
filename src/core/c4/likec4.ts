@@ -8,6 +8,7 @@ import { readSpecification, type DocSpecification } from "./parsed/specification
 import { readDeployment, type DeploymentModel } from "./parsed/deployment.js";
 import { compareRels, descText, metaKey } from "./parsed/values.js";
 import { boundedMessage } from "./diagnostics/bounded.js";
+import { unresolvedImportMessage } from "./diagnostics/unresolved.js";
 import { splitLinks } from "./navigation/unplaced.js";
 
 /** A parse/validation issue reported by LikeC4. */
@@ -80,6 +81,11 @@ export function brokenDocumentPaths(docsDir: string, errors: readonly LikeC4Erro
  * after this, which is why sorting by line alone is enough. A diagnostic with
  * no line is about the document as a whole and leads.
  *
+ * And in ONE spelling whatever kind of workspace produced it: from 1.61.1 a
+ * multi-project workspace words an import from an absent project differently
+ * from a single-project one (`./diagnostics/unresolved.ts`), and the spelling is
+ * restored before the identity is taken, so the two collapse as one fault.
+ *
  * Applied where `getErrors()` is read (`loadSource`, `./workspace.ts`,
  * `./project/load.ts`), so every loader hands every reader the same list and
  * test/likec4-batch-parity.test.ts can keep asserting the two modes equal.
@@ -87,6 +93,10 @@ export function brokenDocumentPaths(docsDir: string, errors: readonly LikeC4Erro
 export function distinctErrors<E extends LikeC4Error>(errors: readonly E[]): E[] {
   const seen = new Set<string>();
   return errors
+    .map((e) => {
+      const message = unresolvedImportMessage(e.message);
+      return message === e.message ? e : { ...e, message };
+    })
     .filter((e) => {
       const key = `${e.sourceFsPath ?? ""}\0${e.line ?? ""}\0${e.message}`;
       if (seen.has(key)) return false;

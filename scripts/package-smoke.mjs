@@ -204,7 +204,7 @@ try {
   const manifest = JSON.parse(await readFile(installedManifest, "utf8"));
   if (manifest.name !== "@ybotok/loam"
     || manifest.bin?.loam !== "dist/cli.js"
-    || manifest.engines?.node !== ">=22.22.3") {
+    || manifest.engines?.node !== ">=22.23.3") {
     throw new Error("installed package identity, engine contract, or loam bin mapping is incorrect");
   }
   // Every shipped Markdown page, and every link in each, proven from the

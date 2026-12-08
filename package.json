@@ -1,6 +1,6 @@
 {
   "name": "@ybotok/loam",
-  "version": "0.2.0-alpha.20",
+  "version": "0.2.0-alpha.21",
   "description": "One docs repo for a system of many services: C4 architecture (LikeC4), OpenAPI/AsyncAPI contracts and requirements as plain files, checked by a CLI to still agree.",
   "mcpName": "io.github.ybotok/loam",
   "author": "spentsov",
@@ -53,7 +53,7 @@
     "provenance": true
   },
   "engines": {
-    "node": ">=22.22.3"
+    "node": ">=22.23.3"
   },
   "scripts": {
     "clean": "node scripts/clean.mjs",
@@ -81,7 +81,7 @@
   "license": "MIT",
   "dependencies": {
     "commander": "^15.0.0",
-    "likec4": "1.59.2",
+    "likec4": "1.61.1",
     "yaml": "^2.9.0"
   },
   "devDependencies": {

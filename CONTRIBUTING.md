@@ -1,6 +1,6 @@
 # Contributing to Loam
 
-Loam requires Node.js 22.22.3 or newer. Install from the lockfile with `npm ci`. Before submitting a
+Loam requires Node.js 22.23.3 or newer. Install from the lockfile with `npm ci`. Before submitting a
 change, run the complete gate in this order:
 
 ```sh
@@ -20,7 +20,7 @@ To work on loam itself — or to run an unreleased commit — install from a clo
 
 ```sh
 git clone https://github.com/Vizzori/loam.git && cd loam
-./scripts/setup.sh --link     # checks node >= 22.22.3, npm ci, build, smoke-test, npm link
+./scripts/setup.sh --link     # checks node >= 22.23.3, npm ci, build, smoke-test, npm link
 ```
 
 Drop `--link` to build without a global `loam`. `npm run setup` is `bash scripts/setup.sh`, so on
@@ -50,7 +50,7 @@ JSON envelope and stable error codes or explicitly describe a versioned contract
 a weekly scheduled workflow (manual dispatch included) that installs `likec4@latest` over the exact
 lockfile pin and runs the LikeC4-touching suites against it, then the committed 120-service
 benchmark as informational evidence in the run's step summary. It is an early-warning smoke,
-explicitly not the gate: the gate and every release run against the exact 1.59.2 lockfile pin, the
+explicitly not the gate: the gate and every release run against the exact 1.61.1 lockfile pin, the
 canary has no push or pull-request trigger — so it can never post a status on a pull request or
 become a required check — and a red canary blocks nothing. When the npm latest equals the pin, every
 step after the version comparison is skipped and the summary says nothing new was tested.

@@ -6,7 +6,7 @@
 plain files, checked by a CLI to still agree. Your agent writes them; loam checks them.**
 
 ![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
-![node: >=22.22.3](https://img.shields.io/badge/node-%3E%3D22.22.3-brightgreen.svg)
+![node: >=22.23.3](https://img.shields.io/badge/node-%3E%3D22.23.3-brightgreen.svg)
 [![CI](https://github.com/Vizzori/loam/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/Vizzori/loam/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@ybotok/loam/alpha.svg?label=npm%20alpha)](https://www.npmjs.com/package/@ybotok/loam)
 
@@ -60,7 +60,7 @@ the scenario, and **attested**, an agent's word with its evidence.
 
 ## Install
 
-Node ≥ 22.22.3 is the only prerequisite.
+Node ≥ 22.23.3 is the only prerequisite.
 
 ```bash
 npm install -g @ybotok/loam
@@ -69,7 +69,7 @@ loam --version
 
 Per repository instead: `npm i -D @ybotok/loam`, then `npx loam …`.
 
-> **Pre-release: `0.2.0-alpha.20`** is the version this checkout's `package.json` names. Whether npm
+> **Pre-release: `0.2.0-alpha.21`** is the version this checkout's `package.json` names. Whether npm
 > serves it is not something this file can know, so **the npm dist-tags are the source of truth**:
 > `npm view @ybotok/loam dist-tags` prints them, and `npm i @ybotok/loam@alpha` installs the newest
 > prerelease that published.
@@ -117,7 +117,7 @@ you already have.
   neighbouring specialist rather than a rival.
 - [MIGRATING-from-OpenSpec.md](MIGRATING-from-OpenSpec.md) — moving an OpenSpec repo onto loam.
 - [ROADMAP.md](ROADMAP.md) — priorities, non-goals and known limits.
-- [CHANGELOG.md](CHANGELOG.md) — released beta.1–alpha.20 plus the changes on `main` under
+- [CHANGELOG.md](CHANGELOG.md) — released beta.1–alpha.21 plus the changes on `main` under
   `[Unreleased]`.
 - [docs/BENCHMARKS.md](https://github.com/Vizzori/loam/blob/main/docs/BENCHMARKS.md) — what a
   fleet-sized run costs, and what each payload loam hands an agent weighs.

@@ -10,6 +10,34 @@ case for a change — the alternative that was rejected, the defect it came from
 generalises — lives where it is maintained: [SCHEMA.md](SCHEMA.md) for the rule,
 [ROADMAP.md](ROADMAP.md) for the priority and its exit criteria, and the commit that landed it._
 
+## [0.2.0-alpha.21] - 2026-12-08
+
+Everything on `main` since `0.2.0-alpha.20`: LikeC4 moves to 1.61.1, which needs **Node.js 22.23.3 or
+newer**, and the repository's links name `Vizzori/loam`. Still a prerelease on the `alpha` line. When
+this version was cut, `alpha` and `latest` both named `0.2.0-alpha.20`, so a repository on either
+takes this section alone. `npm view @ybotok/loam dist-tags` is the record of what installs.
+
+### Changed — LikeC4 1.61.1, and Node.js 22.23.3 or newer
+
+- The direct `likec4` dependency moves from the exact pin `1.59.2` to the exact pin `1.61.1`.
+  LikeC4 1.61 raised its own Node floor, and loam's runtime matches its direct LikeC4 dependency, so
+  the package's `engines` range for Node is now `>=22.23.3` (it was `>=22.22.3`). On an older Node 22,
+  npm warns `EBADENGINE`
+  and an engine-strict install refuses the package: install Node.js 22.23.3 or newer first. CI's floor
+  leg and the LikeC4 canary run on 22.23.3, and `release:check`, the release-artifact check,
+  `test:package` and `scripts/setup.sh` require it.
+- One diagnostic keeps its spelling across the new pin. LikeC4 1.61.1 words an
+  `import { x } from '<project>'` that names no existing project as
+  `An error occurred while resolving reference to 'x': Project <project> not found` in a workspace
+  of several projects, and as `Could not resolve reference to Element named 'x'.` in a workspace of
+  one — so the same document printed two ways depending on whether `loam validate <svc>` or
+  `loam validate --all` read it. Every loam surface now prints the second, as both kinds of
+  workspace did at 1.59.2. `likec4 validate` run directly prints LikeC4's own wording.
+- Re-measured at the new pin: `npx likec4 mcp --stdio .` on the example exposes twenty-two tools
+  (eighteen at 1.59.2), which WORKFLOW.md now says, and every LikeC4 spelling on the
+  `loam instructions loam-drawing` page still validates, which the page now says.
+- No stable code, command, flag or payload key changed.
+
 ### Changed — the repository moved to `Vizzori/loam`
 
 - The GitHub repository moved from `ybotok/loam` to
