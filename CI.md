@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }          # diff reads the base out of git history
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }        # loam's floor is Node 22.22.3; `22` is the newest 22.x
+        with: { node-version: 22 }        # loam's floor is Node 22.23.3; `22` is the newest 22.x
       # every join on the map against the contracts at both ends (fails on a wrong one)
       - run: npx -y "$LOAM" validate --all --spine
       # a removed operation or message somebody still consumes (fails, naming them)
@@ -143,7 +143,7 @@ a GitLab job needs; `--json` is there when a later step wants the findings.
 ```yaml
 # .gitlab-ci.yml — in the docs repo
 fleet-joins:
-  image: node:24                  # loam's floor is Node 22.22.3
+  image: node:24                  # loam's floor is Node 22.23.3
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   variables:

@@ -1236,8 +1236,9 @@ refuses `unknown-target` rather than answering an empty environment.
 
 **LikeC4's own MCP server beside loam's.** The fleet map is plain LikeC4, so LikeC4's MCP server
 runs on the same docs repo with no configuration — `npx likec4 mcp --stdio .` from the docs root
-exposed eighteen tools on the example, measured at the 1.59.2 pin loam carries: element, view and
-relationship reads, graph traversals, metadata and tag queries. Run the likec4 loam itself depends
+exposed twenty-two tools on the example, measured at the 1.61.1 pin loam carries: element, view and
+relationship reads, graph traversals, metadata and tag queries, view renders, the model's diffs, and
+what removing an element would take with it. Run the likec4 loam itself depends
 on (`npm ls likec4` names it), so the server parses the grammar loam validates. The two answer
 different questions: `loam mcp` the joins, gates and lifecycle state; `likec4 mcp` the model as a
 graph. One host entry carries both:

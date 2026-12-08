@@ -6,7 +6,7 @@
 plain files, checked by a CLI to still agree. Your agent writes them; loam checks them.**
 
 ![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
-![node: >=22.22.3](https://img.shields.io/badge/node-%3E%3D22.22.3-brightgreen.svg)
+![node: >=22.23.3](https://img.shields.io/badge/node-%3E%3D22.23.3-brightgreen.svg)
 [![CI](https://github.com/Vizzori/loam/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/Vizzori/loam/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@ybotok/loam/alpha.svg?label=npm%20alpha)](https://www.npmjs.com/package/@ybotok/loam)
 
@@ -60,7 +60,7 @@ the scenario, and **attested**, an agent's word with its evidence.
 
 ## Install
 
-Node ≥ 22.22.3 is the only prerequisite.
+Node ≥ 22.23.3 is the only prerequisite.
 
 ```bash
 npm install -g @ybotok/loam

@@ -7,9 +7,12 @@
  * The batch loader leans on likec4's multi-project workspace behaviour —
  * per-folder `likec4.config.json`, `parsedModel(project)`, `getErrors()`
  * attribution by `sourceFsPath` — which is public API but not documented for
- * this use. The dependency is exact-pinned at 1.59.2, and THIS suite is the
+ * this use. The dependency is exact-pinned at 1.61.1, and THIS suite is the
  * tripwire: an upgrade that merges projects, reattributes errors, or starts
- * resolving cross-project imports must fail here before it lands. Every corpus
+ * resolving cross-project imports must fail here before it lands. It has fired
+ * once: 1.61.1 worded the import guess below differently in a multi-project
+ * workspace, and the bump landed only with that spelling restored where every
+ * loader reads its errors (`src/core/c4/diagnostics/unresolved.ts`). Every corpus
  * document is asserted equal across both modes on elements, relationships and
  * every error's {message, line}; sourceFsPath is asserted to be the document's
  * REAL path to keep the field honest for a future consumer — nothing renders

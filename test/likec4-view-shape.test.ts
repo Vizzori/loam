@@ -5,7 +5,7 @@
  * docs/DESIGN.md rule 26 permits exactly one view read: `(await
  * parsedModel()).$data.views`, dynamic entries only, and only the fields listed
  * there. `$data` is public and typed (`@likec4/core`'s `LikeC4Model.d.mts`) but
- * thinly documented for this use, so the dependency is exact-pinned at 1.59.2
+ * thinly documented for this use, so the dependency is exact-pinned at 1.61.1
  * and THIS suite is the tripwire. It is deliberately written BEFORE the adapter
  * exists: a shape assertion added after the reader would only ever re-state
  * whatever the reader already assumed.
@@ -82,7 +82,7 @@ const TAGGED_VIEW = `${SPEC}views {
 }
 `;
 
-describe("the parsed record's dynamic-view shape at likec4@1.59.2", () => {
+describe("the parsed record's dynamic-view shape at likec4@1.61.1", () => {
   it("carries the view's id, tags, title and ordered steps — and nothing loam must guess", async () => {
     const { errors, views } = await parsedViews(TAGGED_VIEW);
     expect(errors).toBe(0);
@@ -399,7 +399,7 @@ const PALETTE = `global {
 }
 `;
 
-describe("the parsed record's global style shape at likec4@1.59.2", () => {
+describe("the parsed record's global style shape at likec4@1.61.1", () => {
   it("files a `styleGroup` under $data.globals.styles keyed by its id, with its rules inside", async () => {
     const { errors, styles } = await parsedGlobals(`${STYLED_SPEC}${PALETTE}`);
     expect(errors).toEqual([]);

@@ -449,7 +449,7 @@ the workspace layout differs, and that part is already isolated.
     **The upstream risk, and what carries it.** `$data` is a public, typed, readonly property
     (`@likec4/core`'s `LikeC4Model.d.mts:1018`), so this is not reaching into a private — it is the
     same public-but-thinly-documented tier as `fromWorkspace`'s multi-project behaviour, which the
-    batched-loader row below already accepted on the same terms. The pin (`likec4: 1.59.2`) is the
+    batched-loader row below already accepted on the same terms. The pin (`likec4: 1.61.1`) is the
     first defence; `test/likec4-view-shape.test.ts` — one document, one dynamic view of two steps,
     asserting the exact shape including the `index` entry it must ignore — is the second, and is
     written BEFORE the read, not after. The blast radius is one module, because of the containment
