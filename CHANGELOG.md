@@ -10,6 +10,23 @@ case for a change — the alternative that was rejected, the defect it came from
 generalises — lives where it is maintained: [SCHEMA.md](SCHEMA.md) for the rule,
 [ROADMAP.md](ROADMAP.md) for the priority and its exit criteria, and the commit that landed it._
 
+## [0.2.0-alpha.22] - 2026-12-09
+
+Everything on `main` since `0.2.0-alpha.21`: three gaps in the acceptance chain that let a check
+pass in silence are closed. A generated `.feature` file stamped by another loam version is compared
+like any other and reported as `gherkin.other-version` when it differs, `loam validate --service`
+grades the same repository from a subdirectory as from its root, and `loam tasks` reads a stamped
+file in a subfolder of `<gherkinDir>/loam/`. Still a prerelease on the `alpha` line. When this
+version was cut, `alpha` and `latest` both named `0.2.0-alpha.20`, and alpha.21 was tagged with its
+publish not yet approved, so a repository on either takes alpha.21's section as well as this one.
+`npm view @ybotok/loam dist-tags` is the record of what installs.
+
+Two things move after upgrading. `loam validate --strict` exits 1 on a service whose generated files
+another loam version stamped and this one would emit differently, until `loam gherkin` regenerates
+them. And `loam validate --service` run from a subdirectory of the service repo exits as a run from
+its root does, which can be either way from before. One stable code was added,
+`gherkin.other-version`, and none was renamed or retired; no flag, command or payload key was added.
+
 ### Fixed — a generated file stamped by another loam version is compared, and `gherkin.other-version` reports it
 
 One finding code was added, `gherkin.other-version` (warn). No flag and no payload key was added.
