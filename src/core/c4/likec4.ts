@@ -145,6 +145,13 @@ export interface Rel {
    * consumer (`./direction/direction.ts`; reversed, `spine.message-unbound`).
    */
   consumes?: string;
+  /**
+   * The JSON Schema document contract this edge carries, from
+   * `metadata { schema '<service>/<name>' }` (core/jsonschema/). The owner is
+   * inside the token, so the key resolves the same whichever way the arrow is
+   * drawn — a file one program writes and another reads has no caller.
+   */
+  schema?: string;
   tags: string[];
 }
 
@@ -285,6 +292,7 @@ export function flattenModel(model: ReadableModel): { elements: Elem[]; relation
       op: metaKey(r.metadata, "op"),
       publishes: metaKey(r.metadata, "publishes"),
       consumes: metaKey(r.metadata, "consumes"),
+      schema: metaKey(r.metadata, "schema"),
       tags: [...(r.tags ?? [])],
     }))
     // One order for every run and machine: `compareRels` (./parsed/values.ts) says why LikeC4 gives none.

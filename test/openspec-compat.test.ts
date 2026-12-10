@@ -612,6 +612,9 @@ describe("gap: OpenSpec semantics we do not interpret", () => {
       "covers",
       "publishes",
       "consumes",
+      // The document-contract axis: `Schemas:` — the same additive parse, the
+      // line stays in `text`, so no digest moves.
+      "schemas",
       // The authorization axis, added with `architecture/permissions.yaml`.
       // It joins this list for the same reason the three above it did: the
       // parse is purely ADDITIVE — the `Requires:` line stays in `text` like

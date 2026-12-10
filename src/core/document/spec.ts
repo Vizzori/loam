@@ -147,6 +147,17 @@ export interface Requirement {
   publishes: string[];
   /** AsyncAPI message names this requirement consumes, from a `Consumes:` line. See `publishes`. */
   consumes: string[];
+  /**
+   * JSON Schema document contracts this requirement relies on, from a
+   * `Schemas:` line (also `Schema:`) — `<service>/<name>` tokens, each naming
+   * `services/<service>/schemas/<name>.schema.json` (core/jsonschema/).
+   *
+   * ONE line where the event axis needs two, because a document contract has
+   * no direction the join could carry: the owner is spelled inside the token,
+   * so the line resolves the same way in the owner's spec, a producer's and a
+   * consumer's, and which of those a requirement is stays prose.
+   */
+  schemas: string[];
   scenarios: Scenario[];
   /**
    * The H2 heading of its SOURCE DOCUMENT this requirement was parsed under,
@@ -190,6 +201,13 @@ export const CAPABILITY_LINE_RE = /^\s*Capabilit(?:y|ies):\s*(.+?)\s*$/i;
  * alternative nobody needs is one more thing two readers can disagree about.
  */
 export const REALIZES_LINE_RE = /^\s*Realizes:\s*(.+?)\s*$/i;
+
+/**
+ * The `Schemas:` body line (also `Schema:`, forgiving the noun as
+ * `Operations?:` does). Exported because two readers recognise it — the parser
+ * and the directive guard — and one spelling is what keeps them agreeing.
+ */
+export const SCHEMAS_LINE_RE = /^\s*Schemas?:\s*(.+?)\s*$/i;
 
 /**
  * The separator between a `Realizes:` target and the digest of the capability

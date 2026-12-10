@@ -10,6 +10,66 @@ case for a change — the alternative that was rejected, the defect it came from
 generalises — lives where it is maintained: [SCHEMA.md](SCHEMA.md) for the rule,
 [ROADMAP.md](ROADMAP.md) for the priority and its exit criteria, and the commit that landed it._
 
+### Added — standalone JSON Schema documents as contracts: `schemas/<name>.schema.json`
+
+Six finding codes were added — `schema.invalid`, `schema.id-duplicate`, `schema.ref-unresolved`,
+`schema.remove-target-missing`, `schema.remove-consumed` and `spine.schema-undefined` — and one
+ok confirmation, `schema.valid`. One requirement line (`Schemas:`), one edge metadata key
+(`schema`), two directory slots and two `--json` payload keys were added: `schemas` on `loam show`,
+and `schemas` in `dropped[].directives` on `loam delta` and `loam archive`. No command or flag was
+added, and nothing was renamed or retired.
+
+- **Upgrading can turn a green `loam validate --all` red on content written before this release.**
+  loam now reads three things it used to ignore: a requirement line starting `Schema:` or `Schemas:`
+  (either spelling, any case, outside a fenced block), an edge's `metadata { schema … }` key, and any
+  `.json` file in a service's `schemas/` directory. Prose such as `Schema: the v2 payload`, an edge
+  key naming a database schema, or an existing `schemas/order.json` now reports
+  `spine.schema-undefined` or `schema.invalid` (error), and the run exits 1. Reword the line, rename
+  the key, or move files that are not contracts out of `schemas/`.
+
+- **A service publishes the JSON documents it writes as contracts**, one JSON Schema per file under
+  `services/<svc>/schemas/<name>.schema.json`. `$schema` is required and names 2020-12, 2019-09
+  or draft-07. A service with no `schemas/` directory, and no token naming one, is never graded on
+  this axis.
+- **`loam validate --service <id>` grades the documents.** `schema.invalid` (error) for a file
+  that does not parse, is misnamed, declares no draft loam reads, has a keyword of the wrong shape,
+  or is a `.json` file in `schemas/` not named `<name>.schema.json`. `schema.id-duplicate`
+  (error) for two documents declaring one root `$id`. `schema.ref-unresolved` (error) for a
+  `$ref` that resolves to nothing inside the docs repo — loam never fetches a URL. A living schema
+  carrying the feature-only `x-loam-remove` marker is `schema.invalid` too. `schema.valid` (ok) when
+  every document is clean.
+- **The corpus names a schema as `<service>/<name>`**: on a fleet-map edge,
+  `metadata { schema 'review-service/review-verdict' }`, and on a requirement,
+  `Schemas: review-service/review-verdict` (a comma-separated list, in `spec.md` or
+  `arch.spec.md`). A token that names no published schema is `spine.schema-undefined` (error), with
+  the nearest name when one is close. A requirement's line is graded on the service whose document
+  carries it; an edge's token on the owner the token names when that is a fleet service, otherwise
+  on the edge's source service, otherwise its target — the `--json` target a consumer filters by.
+- **A feature changes a schema by whole files** under `features/<FEAT>/specs/<svc>/schemas/`: a new
+  name creates the living file, an existing one replaces it byte for byte, and a document holding
+  exactly `{ "x-loam-remove": true }` retires it. `loam validate --feature` and the archive gate
+  grade every delta against the tree the archive would leave. `schema.invalid` and the new
+  `schema.remove-target-missing` (a retirement of a schema the service does not publish) are never
+  overridable by `--approve`. The new `schema.remove-consumed` (error, `--approve` overrides it)
+  refuses a retirement that an edge, a living requirement or another schema's `$ref` still names, and
+  fails closed: a map that does not parse, or a spec that does not read, counts as a consumer. `loam archive` copies the
+  graded bytes and prints `schema: <svc>/<name> — created|replaced|retired <path>`; `loam unarchive`
+  restores them.
+- **A schema-only service delta owes no requirement.** An untouched `spec.md` beside it no longer
+  raises `delta.no-requirements`, and `loam status` no longer reports that service's spec as
+  missing.
+- **`loam show <svc>` lists the service's schemas** — name, draft and `$id` in the text view, and a
+  `schemas` array of `{ name, path, valid, draft, id }` in `--json`. **`loam adopt` briefs
+  `schemas/<name>.schema.json`** as an optional artifact, between `asyncapi.yaml` and `adrs/`, so
+  the brief's artifact count rises by one.
+- **`loam delta --json` and `loam archive --json` gain `schemas` in `dropped[].directives`.** A
+  replacement whose new text no longer carries a living `Schemas:` entry lists it there, as
+  `Operations:` and `Publishes:` entries already are.
+- `spec.unknown-directive` now suggests `Schemas:` for a near miss such as `Scheme:` or `Schemes:`.
+  It is a warning, so it fails a run only under `--strict`.
+- Not checked yet, and recorded in ROADMAP.md: whether a replacement is a breaking change, and two
+  features in flight replacing the same schema.
+
 ## [0.2.0-alpha.22] - 2026-12-09
 
 Everything on `main` since `0.2.0-alpha.21`: three gaps in the acceptance chain that let a check

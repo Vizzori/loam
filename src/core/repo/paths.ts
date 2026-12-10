@@ -51,6 +51,14 @@ export const ARTIFACT_FILES = {
   steps: "steps.yaml",
 } as const;
 const ADRS_DIR = "adrs";
+/**
+ * The directory a service keeps its JSON Schema document contracts in
+ * (`core/jsonschema/`), living and feature delta alike. Deliberately NOT a
+ * classifying name for `isServiceArtifactName`: a `schemas/` directory is
+ * as common inside a code tree as `usecases/` is, and one sitting under
+ * `services/` must not mint a service by being there.
+ */
+export const SCHEMAS_DIR = "schemas";
 
 /** Does a directory entry name a living service artifact? The classification half of the table above. */
 export function isServiceArtifactName(name: string, kind: "file" | "dir"): boolean {
@@ -82,6 +90,8 @@ export interface ServicePaths {
    */
   steps: string;
   adrsDir: string;
+  /** The JSON Schema document contracts this service publishes, `schemas/<name>.schema.json`. */
+  schemasDir: string;
 }
 
 /**
@@ -103,6 +113,7 @@ export function servicePathsAt(dir: ServiceDir): ServicePaths {
     health: join(dir, ARTIFACT_FILES.health),
     steps: join(dir, ARTIFACT_FILES.steps),
     adrsDir: join(dir, ADRS_DIR),
+    schemasDir: join(dir, SCHEMAS_DIR),
   };
 }
 
@@ -183,6 +194,8 @@ export interface FeatureSpecPaths {
   openapi: string;
   /** The async contract delta — the event axis's sibling of `openapi`. */
   asyncapi: string;
+  /** The schema documents the feature creates, replaces or retires for this service. */
+  schemasDir: string;
 }
 
 export function featureSpecPaths(featureDir: FeatureDir, service: PathableService): FeatureSpecPaths {
@@ -193,6 +206,7 @@ export function featureSpecPaths(featureDir: FeatureDir, service: PathableServic
     archSpec: join(dir, "arch.spec.md"),
     openapi: join(dir, "openapi.yaml"),
     asyncapi: join(dir, "asyncapi.yaml"),
+    schemasDir: join(dir, SCHEMAS_DIR),
   };
 }
 

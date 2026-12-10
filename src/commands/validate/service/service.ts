@@ -38,6 +38,7 @@ import { generatedContractFindings } from "./contracts/generated.js";
 import { evidencePinFindings } from "./evidence-pins.js";
 import { spineFindings } from "./spine.js";
 import { eventAxisFindings } from "./events/events.js";
+import { schemaAxisFindings } from "./schemas/schemas.js";
 import { archAxisFindings, readServiceSpecs } from "./specs.js";
 import { modelFindings } from "./model/grade.js";
 import { divergedFindings } from "./model/diverged.js";
@@ -280,6 +281,9 @@ export async function validateService(check: ServiceCheck): Promise<TargetReport
       fleet,
     })),
   );
+  // The document-contract axis — the JSON Schemas under schemas/ and every token naming one (./schemas/schemas.ts).
+  const schemaReqs = [{ file: "spec.md", requirements: livingReqs }, { file: "arch.spec.md", requirements: archReqs }];
+  findings.push(...(await schemaAxisFindings({ docsDir, service, paths, reqs: schemaReqs, land, landSvcOf, known, fleet })));
   findings.push(
     ...(await archAxisFindings({
       service,

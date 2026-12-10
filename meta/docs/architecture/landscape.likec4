@@ -4,24 +4,24 @@
 // there is not another one — loam is a single binary, and ROADMAP.md's
 // "Self-hosting: loam on loam" is the standing statement of what that costs.
 //
-// THE COLLAPSE RULE, and it is the whole design of this file. `src/` holds 496
-// modules in 153 package directories (`npm run arch:graph` prints both). Drawing
-// 153 boxes would model the tree's INDENTATION; drawing three would model
+// THE COLLAPSE RULE, and it is the whole design of this file. `src/` holds 596
+// modules in 190 package directories (`npm run arch:graph` prints both). Drawing
+// 190 boxes would model the tree's INDENTATION; drawing three would model
 // nothing. The unit here is the TOP-LEVEL SUBJECT — exactly what
 // `docs/DESIGN.md`'s package-layout table has one row for:
 //
 //     src/cli.ts               -> loam.cli
-//     src/core/<name>/**       -> loam.core.<name>         (39 packages)
+//     src/core/<name>/**       -> loam.core.<name>         (40 packages)
 //     src/core/<name>.ts       -> loam.core.<name>         (the 4 loose modules)
 //     src/commands/<name>/**   -> loam.commands.<name>     (25, policy included)
 //     src/commands/<name>.ts   -> loam.commands.<name>     (the 5 loose modules)
 //
-// 74 containers, and one edge for every VALUE import that crosses two of them:
-// 469 of them — 189 out of core (its packages and its loose modules alike), 211
+// 75 containers, and one edge for every VALUE import that crosses two of them:
+// 506 of them — 206 out of core (its packages and its loose modules alike), 231
 // from a command into core, 39 command to command, 30 out of cli.ts. These are
 // the counts `npm run meta:check` prints (units / import edges) and
 // `node scripts/self-model.mjs --print` lists; they were last moved on
-// 2026-10-20 and drift with every package added, so trust the script over this
+// 2026-12-11 and drift with every package added, so trust the script over this
 // paragraph. (The split used to name "the loose modules" beside cli.ts; their
 // edges were always counted under core and commands.) A `-` in a directory name
 // becomes `_` in the element name, because a LikeC4 element name is an
@@ -113,6 +113,7 @@ model {
       gate = container 'src/core/gate/'
       gherkin = container 'src/core/gherkin/'
       glossary = container 'src/core/glossary/'
+      jsonschema = container 'src/core/jsonschema/'
       kernel = container 'src/core/kernel/'
       links = container 'src/core/links/'
       mcp = container 'src/core/mcp/'
@@ -240,6 +241,7 @@ model {
   loam.commands.archive -> loam.core.envelope
   loam.commands.archive -> loam.core.fleet_context
   loam.commands.archive -> loam.core.glossary
+  loam.commands.archive -> loam.core.jsonschema
   loam.commands.archive -> loam.core.kernel
   loam.commands.archive -> loam.core.links
   loam.commands.archive -> loam.core.openapi
@@ -424,6 +426,7 @@ model {
   loam.commands.show -> loam.core.document
   loam.commands.show -> loam.core.envelope
   loam.commands.show -> loam.core.fleet_context
+  loam.commands.show -> loam.core.jsonschema
   loam.commands.show -> loam.core.openapi
   loam.commands.show -> loam.core.projection
   loam.commands.show -> loam.core.provenance
@@ -485,6 +488,7 @@ model {
   loam.commands.validate -> loam.core.fleet_context
   loam.commands.validate -> loam.core.gherkin
   loam.commands.validate -> loam.core.glossary
+  loam.commands.validate -> loam.core.jsonschema
   loam.commands.validate -> loam.core.kernel
   loam.commands.validate -> loam.core.links
   loam.commands.validate -> loam.core.obligations
@@ -562,6 +566,7 @@ model {
   loam.core.coherence -> loam.core.document
   loam.core.coherence -> loam.core.envelope
   loam.core.coherence -> loam.core.glossary
+  loam.core.coherence -> loam.core.jsonschema
   loam.core.coherence -> loam.core.kernel
   loam.core.coherence -> loam.core.openapi
   loam.core.coherence -> loam.core.repo
@@ -679,6 +684,9 @@ model {
 
   loam.core.glossary -> loam.core.repo
 
+  loam.core.jsonschema -> loam.core.kernel
+  loam.core.jsonschema -> loam.core.repo
+
   loam.core.links -> loam.core.envelope
   loam.core.links -> loam.core.glossary
   loam.core.links -> loam.core.kernel
@@ -742,6 +750,7 @@ model {
   loam.core.status -> loam.core.document
   loam.core.status -> loam.core.envelope
   loam.core.status -> loam.core.fleet_context
+  loam.core.status -> loam.core.jsonschema
   loam.core.status -> loam.core.kernel
   loam.core.status -> loam.core.projection
   loam.core.status -> loam.core.provenance

@@ -18,11 +18,11 @@ acceptance tests, and implementation evidence remain ordinary files in repositor
 state inside a service. The CLI is small enough to audit, and every writer — not only archive — now
 commits through a locked, journaled transaction that a crash cannot leave half-applied.
 
-The tree contains **585 TypeScript modules in 185 source packages**, with an acyclic package graph
+The tree contains **596 TypeScript modules in 190 source packages**, with an acyclic package graph
 checked by
 [scripts/package-graph.mjs](https://github.com/Vizzori/loam/blob/main/scripts/package-graph.mjs). The
 CLI exposes **31 commands** from [src/cli.ts](https://github.com/Vizzori/loam/blob/main/src/cli.ts),
-and the suite stands at **229 test files**. Those four counts are deliberately stated OUTSIDE the
+and the suite stands at **231 test files**. Those four counts are deliberately stated OUTSIDE the
 dated snapshot below: each derives from the tree in one readdir, so
 [test/docs-facts.test.ts](https://github.com/Vizzori/loam/blob/main/test/docs-facts.test.ts) grades
 them live and this paragraph cannot quietly trail the code the way its predecessor did.
@@ -289,6 +289,43 @@ and the report ordinal, the pair opening the 2026-09-04 group — landed togethe
 change built as four disjoint workstreams and gated as one; the three before them — the edgeless
 brief, the intra-service use case, and the styling paragraph under the generated views — landed
 together in `0eaa101` the same way.
+
+#### Standalone JSON Schema documents are contracts — `schemas/<name>.schema.json`
+
+**Decided by the maintainer on 2026-12-11.** **The evidence.** A CLI or library whose contract is a
+JSON document had nowhere to put it. A command's `--json` output, a review verdict file, a job or
+configuration file one service writes and another reads: none of them is an operation or a message,
+so neither `openapi.yaml` nor `asyncapi.yaml` holds it, and a docs repo describing such a family
+of tools could only mention the shape in prose that nothing grades. The products this repository
+belongs to are exactly such a family, and their contracts are exactly these documents.
+
+**What landed.** A service publishes one JSON Schema per file under `schemas/<name>.schema.json`
+(drafts 2020-12, 2019-09 and draft-07, `$schema` required). `loam validate --service` grades the
+documents and every join to them: `schema.invalid`, `schema.id-duplicate`, `schema.ref-unresolved`
+(every `$ref` resolves inside the docs repo, never over the network), `spine.schema-undefined` and
+the ok `schema.valid`. The corpus names a schema by one token, `<service>/<name>`, on an edge's
+`metadata { schema }` and on a requirement's `Schemas:` line. A feature changes a schema by whole
+files under `specs/<svc>/schemas/` — create, replace, or retire with `{ "x-loam-remove": true }` —
+graded in the tree the archive would leave, with `schema.remove-target-missing` and
+`schema.remove-consumed` added for the retirement; `archive` copies the bytes and `unarchive`
+restores them. `show` lists a service's schemas, and the `adopt` brief names the slot as optional.
+SCHEMA.md's "The document-contract axis" is the rule.
+
+**Deliberately left out, each a candidate for `## Later` once a fleet asks for it:**
+
+- **Breaking-change detection between versions.** A replacement is graded for shape and references
+  only; a removed property, a narrowed type or a newly required field is not reported. It needs a
+  comparison of two schema documents that is honest about what JSON Schema can express, which is a
+  design of its own.
+- **Baseline pins on a replacement**, the `x-loam-based-on` discipline the OpenAPI and AsyncAPI
+  deltas carry. Without it, two features in flight replacing one schema are not detected as a
+  conflict, and the second archive overwrites the first; `loam dependencies` does not see the pair.
+- **The `*-pending` softening.** A token naming a schema another feature in flight creates is
+  `spine.schema-undefined` rather than a pending warning; archive the creating feature first.
+- **YAML schemas, a nested `$id` that changes the base URI, and `$dynamicRef`/`$recursiveRef`
+  targets.** Not read, not followed, and said so in SCHEMA.md.
+- **`loam diff` and `loam list`.** Neither reports schemas yet; `loam status` reports their
+  findings among its `checks` issues, with no artifact row of their own.
 
 #### A fleet flow keeps an architectural obligation — `#obl-<id>` on a `dynamic view`
 

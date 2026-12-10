@@ -164,6 +164,7 @@ export const DIRECTIVE_LINES = {
   realizes: "Realizes",
   publishes: "Publishes",
   consumes: "Consumes",
+  schemas: "Schemas",
 } as const;
 
 export type DirectiveKey = keyof typeof DIRECTIVE_LINES;

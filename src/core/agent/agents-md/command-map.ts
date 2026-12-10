@@ -117,7 +117,9 @@ const MAP_REST = `- \`loam validate --service <id>\` grades one service's own ax
   \`spine.message-undefined\`, \`spec-event.message-undefined\`,
   \`spine.message-unproduced\`, \`spine.message-external\`, \`spine.message-unbound\`,
   \`asyncapi.message-contested\`, \`event.messages-unlinked\`, \`event.ungoverned\`,
-  \`event.covered\`; and the architecture spec axis: \`covers.unknown\`,
+  \`event.covered\`; the document-contract axis (JSON Schema under \`schemas/\`):
+  \`schema.invalid\`, \`schema.id-duplicate\`, \`schema.ref-unresolved\`,
+  \`spine.schema-undefined\`, \`schema.valid\`; and the architecture spec axis: \`covers.unknown\`,
   \`health.invalid\`, \`health.uncovered\`, \`health.dependency-unmodelled\`.
   Run inside the service's own repo, once a generated suite exists under
   \`<gherkinDir>/loam/\`, it also grades that suite against the living specs:
@@ -158,6 +160,10 @@ const MAP_REST = `- \`loam validate --service <id>\` grades one service's own ax
   baseline/removal/conflict codes, \`asyncapi.slot-revived\` (the same revival
   on a channel, operation or message), plus \`c4-event.*\`, \`spec-event.*\` and
   \`spine.message-unbound\` (a tagged edge's event key bound to a topic or other infrastructure).
+  So is the document-contract axis, on the whole files under \`specs/<svc>/schemas/\`:
+  \`schema.invalid\` and \`schema.remove-target-missing\` (neither overridable),
+  \`schema.id-duplicate\`, \`schema.ref-unresolved\`, \`schema.remove-consumed\` and
+  \`spine.schema-undefined\`, all graded against the tree the archive would leave.
   Where a finding names another feature in flight (\`delta.*-pending\`,
   \`delta.added-conflict\`, \`delta.modified-conflict\`, \`spec-api.op-pending\`,
   \`c4-api.op-pending\`) the ORDER is the answer, and \`loam dependencies --json\`

@@ -1,5 +1,6 @@
 import type { CommandContent } from "../contract.js";
 import { QUOTED_TEXT_RULE } from "../../envelope/quoted.js";
+import { SCHEMA_FIX_TABLES } from "./check/schemas.js";
 
 /**
  * The fix tables: run loam's checks and repair what they find, code by code.
@@ -375,7 +376,7 @@ contract too):
 |---|---|---|
 | \`target.ambiguous\` (warn) | the positional name resolves to a service AND a feature — the run validated the feature (the tie-break that has always held) and this warning says so, with \`resolvedKind\` in \`--json\` | pass \`--service <id>\` or \`--feature <id>\` to force the reading you meant; a silent precedence rule would be a report about a target nobody asked for |
 
-confirmations — the \`ok\`-severity findings a clean axis reports, so silence is
+${SCHEMA_FIX_TABLES}confirmations — the \`ok\`-severity findings a clean axis reports, so silence is
 never the signal (\`--errors-only\` hides them from the text view; \`--json\`
 always carries them):
 

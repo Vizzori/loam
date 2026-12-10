@@ -21,6 +21,7 @@ import { coherenceLookups } from "./lookups.js";
 import { consumerIndex } from "../consumers/consumers.js";
 import { consumedOperationIssues } from "./consumed/operations.js";
 import { eventCoherence } from "./events/events.js";
+import { schemaCoherence } from "./schemas/schemas.js";
 import { authoringIssues } from "./authoring/scaffold.js";
 import { droppedHealthCoverage } from "./covers/health.js";
 import { mergeRefusalIssues } from "./specification/unmerged.js";
@@ -381,6 +382,9 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
   // Publishes:/Consumes: lines (./events/events.ts owns the walk).
   const infraKindOf = infrastructureKind(elements);
   issues.push(...(await eventCoherence({ scope, svcNames, taggedRels, svcOf, infraKindOf, context, retired, consumers, known })));
+  // The document-contract axis: the JSON Schemas this feature creates, replaces
+  // or retires, graded in the tree its merge leaves (./schemas/schemas.ts).
+  issues.push(...(await schemaCoherence({ scope, svcNames, taggedRels, ...(context === undefined ? {} : { context }) })));
 
   // The health axis's one merge question: an alert or SLI the living
   // arch.spec.md covers that this delta would leave covered by nothing.
