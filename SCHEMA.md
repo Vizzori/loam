@@ -2582,7 +2582,10 @@ digest:
 - file naming: `<slug>.feature` (business axis) / `arch--<slug>.feature` (arch axis) — flat and
   diffable. Slugs lowercase the name and collapse every non-alphanumeric run to one hyphen, so no
   business slug can ever begin `arch--`; requirements slugging identically are numbered in document
-  order (`retry.feature`, `retry-2.feature`);
+  order (`retry.feature`, `retry-2.feature`). A feature run names each file as the living run names
+  the requirement it changes, selected as the archive merge selects it (`Requirement-ID:`, else the
+  exact heading), and numbers one that selects nothing past every living name, so a feature's file
+  never takes another requirement's living file name;
 - steps: a scenario body line that is a list bullet (`-`, `*`, `+`) whose text — after stripping the
   marker and a `**bold**` wrapper around the keyword, trailing colon tolerated — opens with
   Given/When/Then/And/But (case-insensitive, so the OpenSpec `- **WHEN** ...` convention counts)
@@ -2703,8 +2706,8 @@ file, even when a MODIFIED requirement's living emission collides with its filen
 reported as kept (`action: "kept"` under `--json`), because replacing it would silently revert the
 delta's wording mid-flight. Both that exemption and `loam gherkin <FEAT>`'s `gherkin-conflict`
 find the in-flight file by the requirement it renders — its axis (`@architecture` or not) and its
-`Feature:` name — and not only under the file name the plan computes, which a loam upgrade, a move
-or rename by hand, or the `-2` collision counter can move. A living run keeps such a file under the name it has (`path`
+`Feature:` name — and not only under the file name the plan computes, which a loam upgrade or a
+move or rename by hand can move. A living run keeps such a file under the name it has (`path`
 names it), writes nothing under the planned name, and deletes what sits there; a feature run
 refuses unless the planned name already holds its own file. A feature run also deletes a stamped
 file for a requirement it writes when that file sits under another name and no feature in flight

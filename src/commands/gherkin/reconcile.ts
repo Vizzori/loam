@@ -172,8 +172,9 @@ export async function reconcile(
   // plan computes is not the name the owner's file has. A file is named by
   // the loam that wrote it as much as by its requirement: the `.feature`
   // naming fix moved "Мій платіж" from `міи-платіж.feature` to
-  // `мій-платіж.feature`, and the collision counter numbers one slug
-  // differently in two scopes. A feature in flight keeps the name its own
+  // `мій-платіж.feature`, and the collision counter numbered one slug
+  // differently in two scopes until a feature run numbered like a living
+  // one (`../../core/gherkin/emit.ts`). A feature in flight keeps the name its own
   // last run gave it. Finding nothing at the planned path, a second feature
   // wrote its own file beside the owner's instead of refusing (exit 0 where
   // it was 1), and a living run wrote the living words beside the in-flight

@@ -769,38 +769,6 @@ describe("gherkin and an in-flight file under a name the plan no longer computes
     expect(existsSync(join(p.workDir, UA_OLD))).toBe(true);
   });
 
-  it("a requirement the collision counter numbers differently in two scopes is held, not emitted twice", async () => {
-    const requirement = (name: string, then: string): string =>
-      `### Requirement: ${name}\nThe service SHALL capture an authorized payment.\n\n#### Scenario: ${then}\n- **Given** an authorized payment\n- **When** capture is requested\n- **Then** ${then}\n`;
-    const p = await bound({
-      "architecture/landscape.likec4": LANDSCAPE,
-      // Living order numbers "Capture: a payment" `-2`; FEAT-4 carries it
-      // alone, so its own scope names it with the bare slug.
-      "services/payment-service/spec.md": `---\nservice: payment-service\nstatus: draft\n---\n\n# payment-service\n\n## Requirements\n\n${requirement("Capture a payment", "the payment is captured")}\n${requirement("Capture: a payment", "the capture is recorded")}`,
-      "features/FEAT-4-capture/intent.md": `---\nfeature: FEAT-4\nstatus: proposed\n---\n\n# Capture\n\nRecord every capture.\n`,
-      "features/FEAT-4-capture/specs/payment-service/spec.md": `# payment-service — delta\n\n## MODIFIED Requirements\n\n${requirement("Capture: a payment", "the capture is recorded once")}`,
-    });
-    const held = "features/loam/capture-a-payment.feature";
-    const living2 = "features/loam/capture-a-payment-2.feature";
-    expect((await runLoam(p.workDir, "gherkin")).code).toBe(0);
-    expect(existsSync(join(p.workDir, living2))).toBe(true);
-    // FEAT-4 replaces the file under its own name, and the living copy of
-    // its requirement under the `-2` name goes with it rather than run beside it.
-    const feature = await runLoam(p.workDir, "gherkin", "FEAT-4", "--json");
-    expect(feature.code, feature.out).toBe(0);
-    expect(JSON.parse(feature.stdout).files).toEqual([expect.objectContaining({ path: held, action: "replaced" })]);
-    expect(JSON.parse(feature.stdout).deleted).toEqual([living2]);
-    expect(parseStampedFeature(await readFile(join(p.workDir, held), "utf8"))!.featureName).toBe("Capture: a payment");
-
-    const res = await runLoam(p.workDir, "gherkin", "--json");
-    expect(res.code, res.out).toBe(0);
-    const rows = JSON.parse(res.stdout).files as Array<{ path: string; action: string; requirement: string }>;
-    expect(rows.find((r) => r.requirement === "Capture: a payment")).toEqual(
-      expect.objectContaining({ path: held, action: "kept", inFlight: ["FEAT-4"] }),
-    );
-    expect(existsSync(join(p.workDir, "features/loam/capture-a-payment-2.feature"))).toBe(false);
-  });
-
   it("an architecture requirement of the same name is another requirement, and no conflict", async () => {
     const files = twoFeatures(UA);
     delete files["features/FEAT-2-decline/specs/payment-service/spec.md"];
@@ -823,6 +791,134 @@ The service SHALL record every authorization once.
     const res = await runLoam(p.workDir, "gherkin", "FEAT-3", "--json");
     expect(res.code, res.out).toBe(0);
     expect(JSON.parse(res.stdout).files).toEqual([expect.objectContaining({ path: UA_NEW, action: "written" })]);
+  });
+
+  describe("a feature names its files as the living run numbers them", () => {
+    const requirement = (name: string, then: string, id?: string): string =>
+      `### Requirement: ${name}\n${id === undefined ? "" : `Requirement-ID: ${id}\n\n`}The service SHALL capture an authorized payment.\n\n#### Scenario: ${then}\n- **Given** an authorized payment\n- **When** capture is requested\n- **Then** ${then}\n`;
+    const living = (...reqs: string[]): string =>
+      `---\nservice: payment-service\nstatus: draft\n---\n\n# payment-service\n\n## Requirements\n\n${reqs.join("\n")}`;
+    const capture = (delta: string): Promise<Project> =>
+      bound({
+        "architecture/landscape.likec4": LANDSCAPE,
+        "services/payment-service/spec.md": living(
+          requirement("Capture a payment", "the payment is captured", "CAP-ONE"),
+          requirement("Capture: a payment", "the capture is recorded"),
+        ),
+        "features/FEAT-4-capture/intent.md": `---\nfeature: FEAT-4\nstatus: proposed\n---\n\n# Capture\n\nRecord every capture.\n`,
+        "features/FEAT-4-capture/specs/payment-service/spec.md": `# payment-service — delta\n\n${delta}`,
+      });
+    const first = "features/loam/capture-a-payment.feature";
+    const second = "features/loam/capture-a-payment-2.feature";
+    const nameAt = async (p: Project, rel: string): Promise<string | null> =>
+      parseStampedFeature(await readFile(join(p.workDir, rel), "utf8"))!.featureName;
+    const emit = async (p: Project, ...args: string[]): Promise<{ files: Array<Record<string, unknown>>; deleted: string[] }> => {
+      const res = await runLoam(p.workDir, "gherkin", ...args, "--json");
+      expect(res.code, res.out).toBe(0);
+      return JSON.parse(res.stdout) as { files: Array<Record<string, unknown>>; deleted: string[] };
+    };
+
+    it("a requirement the living spec numbers `-2` keeps `-2` in a feature that changes only it", async () => {
+      // The feature's own scope holds "Capture: a payment" alone and used to
+      // give it the bare name, which overwrote the living "Capture a payment".
+      const p = await capture(`## MODIFIED Requirements\n\n${requirement("Capture: a payment", "the capture is recorded once")}`);
+      await emit(p);
+      const feature = await emit(p, "FEAT-4");
+      expect(feature.files).toEqual([expect.objectContaining({ path: second, action: "replaced" })]);
+      expect(feature.deleted).toEqual([]);
+      expect(await nameAt(p, first)).toBe("Capture a payment");
+
+      // While FEAT-4 is in flight each requirement keeps its own file.
+      const res = await emit(p);
+      expect(res.files).toEqual([
+        expect.objectContaining({ path: first, requirement: "Capture a payment" }),
+        expect.objectContaining({ path: second, requirement: "Capture: a payment", action: "kept", inFlight: ["FEAT-4"] }),
+      ]);
+      expect(res.deleted).toEqual([]);
+    });
+
+    it("an ADDED requirement whose name slugs like a living one numbers past every living name", async () => {
+      const p = await capture(`## ADDED Requirements\n\n${requirement("Capture, a payment", "the capture is audited")}`);
+      await emit(p);
+      const feature = await emit(p, "FEAT-4");
+      expect(feature.files).toEqual([expect.objectContaining({ path: "features/loam/capture-a-payment-3.feature", action: "written" })]);
+      expect(feature.deleted).toEqual([]);
+      expect(await nameAt(p, first)).toBe("Capture a payment");
+      expect(await nameAt(p, second)).toBe("Capture: a payment");
+    });
+
+    it("a MODIFIED that selects by Requirement-ID writes the file of the requirement it selects, under a new name too", async () => {
+      const p = await capture(
+        `## MODIFIED Requirements\n\n${requirement("Capture a settled payment", "the settled payment is captured", "CAP-ONE")}`,
+      );
+      await emit(p);
+      const feature = await emit(p, "FEAT-4");
+      expect(feature.files).toEqual([expect.objectContaining({ path: first, action: "replaced" })]);
+      expect(await nameAt(p, first)).toBe("Capture a settled payment");
+      expect(await nameAt(p, second)).toBe("Capture: a payment");
+    });
+
+    it("refuses rather than number blind when the living spec is not UTF-8, and writes nothing", async () => {
+      // Numbered without the living names, the run would take another
+      // requirement's file again: the refusal is the living run's own.
+      const p = await capture(`## MODIFIED Requirements\n\n${requirement("Capture: a payment", "the capture is recorded once")}`);
+      const spec = join(p.docsDir, "services/payment-service/spec.md");
+      const text = await readFile(spec, "utf8");
+      await writeFile(spec, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, "utf16le")]));
+      const res = await runLoam(p.workDir, "gherkin", "FEAT-4", "--json");
+      expect(res.code, res.out).toBe(1);
+      expect(JSON.parse(res.stdout).error.code).toBe("repository-unavailable");
+      expect(existsSync(join(p.workDir, "features/loam"))).toBe(false);
+    });
+
+    it("a delta that repeats a heading writes two files, never one twice, and the living name holds the words the merge keeps", async () => {
+      const p = await capture(
+        `## MODIFIED Requirements\n\n${requirement("Capture a payment", "the payment is captured once")}\n${requirement("Capture a payment", "the payment is captured in full")}`,
+      );
+      const feature = await emit(p, "FEAT-4");
+      expect(feature.files.map((f) => f.path)).toEqual(["features/loam/capture-a-payment-3.feature", first]);
+      expect(await readFile(join(p.workDir, first), "utf8")).toContain("the payment is captured in full");
+    });
+
+    it("a feature file an earlier release named the other requirement's way moves on the feature's own run", async () => {
+      // The state an earlier release left: FEAT-4's file for "Capture: a
+      // payment" under the bare name, over the living "Capture a payment".
+      const p = await capture(`## MODIFIED Requirements\n\n${requirement("Capture: a payment", "the capture is recorded once")}`);
+      await emit(p);
+      await emit(p, "FEAT-4");
+      await rename(join(p.workDir, second), join(p.workDir, first));
+
+      // A living run first keeps that one file for both requirements.
+      const before = await emit(p);
+      expect(before.files).toEqual([
+        expect.objectContaining({ path: first, requirement: "Capture a payment", action: "kept" }),
+        expect.objectContaining({ path: first, requirement: "Capture: a payment", action: "kept" }),
+      ]);
+
+      // The feature's own run moves it, and the next living run writes the
+      // living file it had taken.
+      const moved = await emit(p, "FEAT-4");
+      expect(moved.files).toEqual([expect.objectContaining({ path: second, action: "written" })]);
+      expect(moved.deleted).toEqual([first]);
+      const after = await emit(p);
+      expect(after.files).toEqual([
+        expect.objectContaining({ path: first, requirement: "Capture a payment", action: "written" }),
+        expect.objectContaining({ path: second, requirement: "Capture: a payment", action: "kept" }),
+      ]);
+      expect(await nameAt(p, first)).toBe("Capture a payment");
+    });
+
+    it("a copy of the requirement's living file in a subfolder goes when the feature replaces the file under its name", async () => {
+      const p = await capture(`## MODIFIED Requirements\n\n${requirement("Capture a payment", "the payment is captured once", "CAP-ONE")}`);
+      await emit(p);
+      const copy = "features/loam/old/capture-a-payment.feature";
+      await mkdir(join(p.workDir, "features/loam/old"), { recursive: true });
+      await writeFile(join(p.workDir, copy), await readFile(join(p.workDir, first)));
+      const feature = await emit(p, "FEAT-4");
+      expect(feature.files).toEqual([expect.objectContaining({ path: first, action: "replaced" })]);
+      expect(feature.deleted).toEqual([copy]);
+      expect(existsSync(join(p.workDir, second))).toBe(true);
+    });
   });
 });
 

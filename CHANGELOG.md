@@ -41,7 +41,9 @@ parse, which they used to pass. Under `--strict` the exit code can move either w
 sits under another name: `loam gherkin --service` keeps the in-flight file without writing the
 living one beside it, and `loam gherkin <FEAT>` deletes the living one. `loam gherkin <FEAT>` exits
 1 with `gherkin-conflict` where it used to exit 0 and write a second file, when another feature in
-flight holds the requirement's file under another name (the file-under-any-name section).
+flight holds the requirement's file under another name (the file-under-any-name section). It also
+reads the service's living specs now, so it exits 1 with `repository-unavailable` where a living
+`spec.md` or `arch.spec.md` is not UTF-8, as `loam gherkin --service` already did.
 
 ### Added — standalone JSON Schema documents as contracts: `schemas/<name>.schema.json`
 
@@ -186,9 +188,10 @@ added, and nothing was renamed or retired.
   jamo. They are now `мій-платіж.feature`, `авторизация-платежей.feature`, `ёлка.feature`,
   `パスワード.feature`, and a Korean name in composed syllables. Greek accents are kept as well
   (`ταχεία-πληρωμή.feature`, was `ταχεια-πληρωμη.feature`). Latin accents still fold —
-  `Facturación diferida` is still `facturacion-diferida.feature` — so a suite named in Latin script
-  does not move. Two requirements that differ only in such a letter (`Мій платіж`, `Міи платіж`) get
-  two names instead of one name and a `-2`.
+  `Facturación diferida` is still `facturacion-diferida.feature` — so the living files of a suite
+  named in Latin script do not move (a feature's can: see the file-under-any-name section). Two
+  requirements that differ only in such a letter (`Мій платіж`, `Міи платіж`) get two names
+  instead of one name and a `-2`.
 - **After upgrading, the next `loam gherkin` renames those files in the service repo.** It lists
   the old file as deleted (`deleted[]` in `--json`) and writes the new one, so the commit shows a
   rename. `loam validate --service` and `--strict` keep reading `gherkin.current` for a suite written
@@ -217,8 +220,7 @@ added, and nothing was renamed or retired.
   `files[]` entry reads `action: "kept"` with `path` naming the in-flight file, subfolder included;
   it used to be `written` or `replaced` under the planned name, beside it. A file already under the
   planned name (a living copy an earlier run wrote, or a file without loam's stamp) is deleted and
-  listed in `deleted[]`. Where the living spec numbers a requirement `-2` and the feature does not,
-  two `kept` entries name the same file. The text view prints a kept file by its own path.
+  listed in `deleted[]`. The text view prints a kept file by its own path.
 - **`loam gherkin <FEAT>` deletes a stamped file for a requirement it writes when that file sits
   under another name and no feature in flight holds it** — a living emission, or the file of a
   feature that was archived or abandoned before its own run moved it, whether it was moved into a
@@ -235,8 +237,36 @@ added, and nothing was renamed or retired.
   case-insensitive disk (Windows, macOS by default) `Authorize-a-payment.feature` is the planned
   `authorize-a-payment.feature`: `loam gherkin --service <id>` rewrote it and then deleted it as an
   orphan, leaving the requirement with no file at exit 0. A symlink under another name that points
-  at the planned file is kept for the same reason. A second hard link is still deleted. No code,
-  flag, command or payload key was added.
+  at the planned file is kept for the same reason. A second hard link is still deleted.
+- **`loam gherkin <FEAT>` names a file as `loam gherkin --service <id>` names it, and no longer
+  overwrites another requirement's living file.** When two requirements slug alike, the `-2` counter
+  depends on which names come first. A feature numbered only its own delta, so "Authorize a
+  payment!", which the living suite numbers `authorize-a-payment-2.feature`, took
+  `authorize-a-payment.feature` in a feature that changed only it. That file is the living file of
+  "Authorize a payment", so the feature run replaced it, and that requirement went untested until
+  the feature archived. A feature run now gives each requirement it changes the name its living
+  requirement has, selected as the archive merge selects it: by `Requirement-ID:`, else by exact
+  heading. A requirement that selects nothing numbers past every living name. So, even in a suite
+  named in Latin script, a feature's `files[].path` can differ from earlier releases: `-2` where
+  the living suite numbers the requirement `-2`, and `-3` for an ADDED that slugs like two living
+  requirements. A MODIFIED that renames a requirement by its `Requirement-ID:` replaces the living
+  file under the old heading's name. It used to write a second file under the new name, and the
+  runner ran both. After the archive, the next `loam gherkin --service <id>` renames that file
+  (`deleted[]` the old name, `written` the new). A delta that repeats a heading gets one file per
+  entry, and the living name holds the last entry, whose words the merge keeps.
+- **To name its files, `loam gherkin <FEAT>` reads the service's living `spec.md` and
+  `arch.spec.md`.** One that is not UTF-8 refuses the run with `repository-unavailable` (exit 1),
+  and one that cannot be read fails it, as `loam gherkin --service <id>` already did.
+- **In a suite an earlier release wrote, a feature in flight keeps its file's name until its own
+  `loam gherkin <FEAT>` moves it.** Where that name is now another requirement's, run that
+  feature's `loam gherkin <FEAT>` first. Until it does, `loam gherkin --service <id>` lists both
+  requirements as `kept` under that one file, writes nothing for the requirement whose name it
+  took, and deletes the other's living copy. A second feature that changes that requirement
+  refuses with `gherkin-conflict` on the file. After the feature's own run, the next living run
+  writes the living file it had taken. A file an earlier release wrote under a renamed
+  requirement's new name is not found under the old one either: until the feature's own run, the
+  living run writes the old name beside it, and the runner tests both. No code, flag, command or
+  payload key was added.
 
 ### Fixed — `loam new --title` names the feature directory with the letters of its title
 
