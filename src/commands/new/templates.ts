@@ -176,8 +176,11 @@ export function deltaTemplate(featureId: string, touched: string[], created: str
 specification {
   element softwareSystem
   // The kinds the edges below draw, declared so this file parses alone. The
-  // fleet map declares the same ones; the archive copies an edge, never this
-  // block (\`delta.specification-not-merged\` names a kind the map lacks).
+  // fleet map must declare the same ones: add each it lacks, and each tag a
+  // flow in usecases/ carries that it lacks, to architecture/landscape.likec4's
+  // specification in this same change — one it already declares is a
+  // duplicate. The archive copies an edge, never this block
+  // (\`delta.specification-not-merged\` names a kind the map lacks).
   relationship calls
   tag ${featureId}
 }

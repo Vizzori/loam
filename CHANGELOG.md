@@ -312,6 +312,15 @@ the `landscape` target, where the run used to grade nothing.
   A service flow under `specs/<svc>/usecases/` reads as before. Prose only: the code and the exit
   code are unchanged.
 
+### Fixed — the delta `loam new` scaffolds no longer claims the fleet map declares its relationship kind
+
+- The scaffolded `delta.likec4` declares `relationship calls` and said "The fleet map declares the
+  same ones" — over maps that declare none, the shipped example among them. The comment now says
+  the map must declare each one it lacks, and each tag a flow carries that it lacks, in
+  `architecture/landscape.likec4`'s `specification` in the same change, and that one it already
+  declares is a duplicate. Template text only: the file `loam new` writes still declares
+  the same things.
+
 ## [0.2.0-alpha.22] - 2026-12-09
 
 Everything on `main` since `0.2.0-alpha.21`: three gaps in the acceptance chain that let a check

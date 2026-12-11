@@ -69,6 +69,26 @@ async function validateFeature(dir: string): Promise<{ code: number; findings: F
 }
 
 describe("the reported shape: a map that declares no kinds, a feature that draws one", () => {
+  it("the delta `loam new` scaffolds does not claim the map declares the kind it draws", async () => {
+    // The scaffold declares `relationship calls` and said "The fleet map
+    // declares the same ones" — over the shipped example map, which declares no
+    // relationship kind at all. A walk took the comment at its word.
+    const f = await exampleFleet([]);
+    try {
+      const map = await readFile(join(f.dir, "architecture/landscape.likec4"), "utf8");
+      expect(map).not.toMatch(/^\s*relationship calls\b/m);
+      const made = await runLoam(f.dir, "new", "FEAT-777", "--title", "scaffold", "--touches", "payment-service");
+      expect(made.code, made.out).toBe(0);
+      const delta = await readFile(join(f.dir, "features/FEAT-777-scaffold/delta.likec4"), "utf8");
+      expect(delta).toMatch(/^\s*relationship calls$/m);
+      expect(delta).not.toContain("declares the same ones");
+      expect(delta).toContain("must declare the same ones");
+      expect(delta).toContain("architecture/landscape.likec4");
+    } finally {
+      await f.done();
+    }
+  });
+
   it("validate --feature refuses it, naming the declaration to add and where", async () => {
     const f = await exampleFleet(KINDED);
     try {
