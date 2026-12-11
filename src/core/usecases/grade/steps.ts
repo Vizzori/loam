@@ -33,7 +33,7 @@
  * once for the disagreement, and once for whichever candidate happened to carry
  * no operation at all.
  */
-import { attributeStep, pickingTitle, type StepAttribution, type StepScope } from "../../c4/resolve/steps.js";
+import { attributeStep, ownTitlePicks, pickingTitle, type StepAttribution, type StepScope } from "../../c4/resolve/steps.js";
 import type { Elem, Rel } from "../../c4/likec4.js";
 import type { ParsedStep, ParsedView } from "../../c4/parsed/dynamic-views.js";
 import { ACTOR_KINDS } from "../../vocabulary/maturity.js";
@@ -174,7 +174,12 @@ function candidateLine(rel: Rel): string {
  * that works, and the sentence says "for example" because of it: `details` is
  * where the author finds the one meant. When no single name settles the
  * disagreement — every name shared by candidates that still disagree — there is
- * no example to give, and the sentence goes without one.
+ * no example to give, and the sentence goes without one. A candidate declaring
+ * no name is picked by its own title instead (`ownTitlePicks`), and that title is
+ * spelled out beside the example, because the example puts an operation id in
+ * front of the author's title — the wrong line to paste for a hop over a
+ * library call drawn beside operation edges, which used to be the only line the
+ * warning offered.
  *
  * `details` carries every candidate rather than the distinct ops, because the
  * repair is made on a RELATIONSHIP: the author has to find the edge that names
@@ -184,6 +189,7 @@ function candidateLine(rel: Rel): string {
  */
 function contestedFinding(hop: GradedStep, attribution: Contested, place: string): Finding {
   const example = pickingTitle(attribution.rels, hop.step.title);
+  const own = ownTitlePicks(attribution.rels);
   return {
     severity: "warn",
     code: "usecase.step-contested",
@@ -194,7 +200,8 @@ function contestedFinding(hop: GradedStep, attribution: Contested, place: string
       "which one this hop exercises. loam names the candidates instead of picking one — a guessed operation " +
       "reads exactly like a right one in every rollup built over this flow. Say which one the hop means by " +
       "opening the step's title with that candidate's operation id (or the message it publishes or consumes), " +
-      `then punctuation before any further words${example === undefined ? "" : ` — for example '${example}'`}; ` +
+      `then punctuation before any further words${example === undefined ? "" : ` — for example '${example}'`}` +
+      `${own.length === 0 ? "" : `; a candidate that declares none of those is picked by opening with its own title instead — ${own.map((t) => `'${t}'`).join(" or ")} — and the hop then names no operation`}; ` +
       "or give the candidates one operation; or, where this project declares the elements behind each " +
       "candidate, draw the hop between them.",
     details: attribution.rels.map(candidateLine),
@@ -251,9 +258,11 @@ function contestedFinding(hop: GradedStep, attribution: Contested, place: string
  * no operation, which is the state this warn is about. Candidates that disagree
  * never reach here at all — that is the suppression, and it is why it cannot be
  * forgotten. Candidates the step's title picked out of a disagreement do reach
- * here, as the picked ones only, and a pick never lands on an edge declaring no
- * name: a title picks by `op`, `publishes` or `consumes`, so a picked verdict
- * either carries its `op` or is a message hop the first guard lets go.
+ * here, as the picked ones only. A pick by `op`, `publishes` or `consumes`
+ * either carries its `op` or is a message hop the first guard lets go; a pick
+ * by the title of an edge declaring no name at all (`pickNames` in
+ * core/c4/resolve/steps.ts) carries neither, and is graded here exactly as that
+ * edge would be if it were alone between the pair — which is the point of it.
  */
 function unlinkedProvider(attribution: Attributed, grading: StepGrading): string | null {
   if (attribution.op !== undefined) return null;

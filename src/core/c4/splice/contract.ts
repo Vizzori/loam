@@ -134,7 +134,7 @@ export interface LandscapeMergeRequest {
   /**
    * The `architecture/` project's documents other than the landscape, as the
    * caller reads them — what an extending model is proved beside
-   * (`commands/archive/plan/model/extending.ts`), so a kind or tag one of them
+   * (`core/c4/project/proof/model.ts`), so a kind or tag one of them
    * declares serves what is routed into a model. A thunk, asked only when the
    * landscape and the models alone leave a name undeclared. Omitted, nothing
    * else is read, and such a name is reported against the landscape alone.

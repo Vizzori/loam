@@ -3576,7 +3576,12 @@ whose delta parses and report `delta.merge-refused` (error, `--approve` does not
 the merge's own reason, so a feature the archive cannot merge is never called ready; while it
 stands, the feature's flows and topology documents go ungraded, since the map they are drawn over
 does not exist. `loam archive` leaves that one prediction out of its gate and refuses with its own
-`merge-failed`, the same sentence.
+`merge-failed`, the same sentence. One such edge is not a broken delta at all: an element the map
+has never drawn because another feature in flight introduces it. The preview then merges that
+feature first — the order `loam dependencies` computes — and grades this one against the map both
+leave, so its flows are graded too; the ordering is reported as `delta.element-pending`, a warning
+that gates the archive and that `--approve` does not override, and `loam archive` refuses the
+feature (`not-coherent`) until the other one has archived.
 
 **Which document an addition lands in.** The C4 merge asks it per declaration, not per feature. An
 element whose PARENT resolves to a service whose `model.likec4` extends the map is spliced into that
@@ -4702,8 +4707,10 @@ repairing anything:
 - **`loam dependencies [<FEAT>] [--json]`** derives a deterministic graph from parsed active
   artifacts, never from validator message prose. A MODIFIED/REMOVED requirement depends on the
   active feature that ADDS the same stable `Requirement-ID` (or legacy exact name); an operation
-  reference/removal depends on the active feature whose OpenAPI delta introduces that `operationId`.
-  Two active features adding the same requirement identity or operationId are conflicts. JSON
+  reference/removal depends on the active feature whose OpenAPI delta introduces that `operationId`;
+  a C4 delta drawing, as context, an element the living map does not hold depends on the active
+  feature whose delta introduces it (an `element` reason — the ordering `delta.element-pending`
+  names, and the order its merge preview stacks those features in). Two active features adding the same requirement identity or operationId are conflicts. JSON
   exposes `nodes`, grouped `edges[].reasons`, `conflicts`, dependency-first `order`, and
   strongly-connected `cycles`; a focused feature includes all of its transitive prerequisites.
 - **`loam audit-openspec <root> [--write-mapping <path>] [--json]`** inventories modern config/Store

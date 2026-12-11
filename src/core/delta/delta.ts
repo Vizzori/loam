@@ -218,7 +218,8 @@ export async function deltaShapeIssues(
       })
     : { promises: { kind: "read", kept: [] }, issues: [] };
   const kept = flows.promises;
-  // Not when the MERGE refused: no flow was read, and `delta.merge-refused` says so.
+  // Not when the MERGE refused: no flow was read, and `delta.merge-refused` says so
+  // (or `delta.element-pending`, when the stack it waits on could not be built).
   if (kept.kind === "unreadable" && kept.unmerged !== true) {
     // ERROR, and the archive gate's own `NEVER_OVERRIDABLE` keeps `--approve`
     // off it. This is the refusal that stops a flow being copied into

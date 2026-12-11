@@ -228,7 +228,13 @@ async function serviceFlowCorpus(req: ServiceUseCaseRequest, paths: ServicePaths
     load: (path) => ctx.loadLikeC4(path),
     projectDocuments: () => projectDocumentsBesideMap(req.docsDir),
   });
-  if (preview.kind === "failed") return { flows: null, error: `the archive's merge is refused, so no flow this feature draws can be read: ${preview.reason}` };
+  if (preview.kind === "failed") {
+    // Waiting on a stack that could not be built, the living-map reason would
+    // blame the element this feature waits for; the stacked feature's is the one.
+    const refused = preview.inFlight?.refused;
+    const why = refused === undefined ? preview.reason : `it waits on ${refused.featureId}, whose merge is refused: ${refused.reason}`;
+    return { flows: null, error: `the archive's merge is refused, so no flow this feature draws can be read: ${why}` };
+  }
   const staged = await stageAfterMerge({
     docsDir: req.docsDir,
     service: req.service,

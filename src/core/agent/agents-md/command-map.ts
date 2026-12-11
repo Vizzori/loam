@@ -131,7 +131,7 @@ const MAP_REST = `- \`loam validate --service <id>\` grades one service's own ax
   that feature, not to the living spec it has not merged into yet.
 - \`loam validate --feature <id>\` grades a change's three axes against each other and
   against the fleet in flight: \`delta.invalid\`, \`delta.nothing-tagged\`,
-  \`delta.specification-not-merged\`, \`delta.merge-refused\`, \`delta.service-unknown\`, \`delta.service-id-invalid\`, \`spec-api.op-undefined\`,
+  \`delta.specification-not-merged\`, \`delta.merge-refused\`, \`delta.element-pending\`, \`delta.service-unknown\`, \`delta.service-id-invalid\`, \`spec-api.op-undefined\`,
   \`spec-api.op-pending\`, \`c4-api.op-undefined\`, \`c4-api.op-pending\`,
   \`c4-api.op-deprecated\`, \`c4.op-ungoverned\`, \`c4.op-link-missing\`,
   \`c4.service-binding-invalid\`, \`api.op-unconsumed\`,
@@ -276,8 +276,8 @@ const MAP_REST = `- \`loam validate --service <id>\` grades one service's own ax
   address an archived feature moved the entry away from — is in that list too,
   under \`--dry-run\` as well.
 - \`loam dependencies [<FEAT>]\` derives the ordering of the features in flight
-  from the artifacts themselves — requirement identities and OpenAPI
-  operationIds, never from validator prose. It is the answer to every
+  from the artifacts themselves — requirement identities, OpenAPI
+  operationIds and the map elements a C4 delta draws, never from validator prose. It is the answer to every
   "another feature in flight does this first" finding, and to
   \`delta.added-conflict\` / \`delta.modified-conflict\`, which no ordering fixes.
 - \`loam explore [<service>...]\` reads the fleet around a change nobody has

@@ -10,6 +10,26 @@ case for a change — the alternative that was rejected, the defect it came from
 generalises — lives where it is maintained: [SCHEMA.md](SCHEMA.md) for the rule,
 [ROADMAP.md](ROADMAP.md) for the priority and its exit criteria, and the commit that landed it._
 
+Two changes since `0.2.0-alpha.22`: standalone JSON Schema documents become contracts beside
+OpenAPI and AsyncAPI (the first section below, which states its own codes and what moves on
+upgrade), and six defects found while authoring a real docs repo across two features in flight are
+fixed (the sections after it).
+
+The six fixes added one stable code, `delta.element-pending`, and renamed or retired none. They
+added one payload value, an `element` reason in `loam dependencies --json`'s `edges[].reasons`,
+and no flag or command.
+
+Exit codes and one refusal code move after upgrading. `loam validate --feature` and `--all` exit 0
+(`valid: true`) on a feature that only waits for another feature in flight to add an element it
+draws. They used to exit 1, so the exit code alone no longer says the archive will take it. In
+`loam status` that feature reads `stage: "blocked"`, lists the other feature in `blockedBy` and
+gets `next.archive-first`. `loam archive` refuses it with `not-coherent` (exit 1), and `--approve`
+does not move that. It used to answer `merge-failed`, or archive at exit 0 when nothing it added
+used the element. Both `validate` forms exit 1 on a feature whose routed service model would not
+parse, which they used to pass. Under `--strict` the exit code can move either way: a
+`c4.op-ungoverned` warning disappears where another feature in flight governs the operation, and a
+`delta.element-pending` warning can appear.
+
 ### Added — standalone JSON Schema documents as contracts: `schemas/<name>.schema.json`
 
 Six finding codes were added — `schema.invalid`, `schema.id-duplicate`, `schema.ref-unresolved`,
@@ -69,6 +89,80 @@ added, and nothing was renamed or retired.
   It is a warning, so it fails a run only under `--strict`.
 - Not checked yet, and recorded in ROADMAP.md: whether a replacement is a breaking change, and two
   features in flight replacing the same schema.
+
+### Added — `delta.element-pending`: a feature drawing an element another feature in flight introduces is waiting, not broken
+
+- **A delta that draws, as untagged context, an element the living map does not hold and another
+  active feature's delta introduces now gets `delta.element-pending` (warn, gates the archive,
+  `--approve` does not override it) instead of `delta.merge-refused` (error).** Before, the gate
+  merged the feature onto the living map alone, so an edge to a service the other feature adds read
+  as a broken merge that blamed the "untagged context", while `c4-api.op-pending` called the same
+  position a warning. `loam validate --feature` and `loam status` now exit as they do for the other
+  `*-pending` warnings, and the message names the element, the feature that introduces it and the
+  order to archive in.
+- **That feature's documents are graded against the map the other archive leaves.** The merge
+  preview merges the features it waits on first, dependencies before dependants, with the archive's
+  own merge. Flows and topology documents that used to go ungraded while `delta.merge-refused` stood
+  are now graded, so a step naming an element that will still not exist reports
+  `usecase.flow-invalid`.
+- **`loam archive` refuses such a feature with `not-coherent` until the other feature has archived,
+  and lists `delta.element-pending` with `overridable: false`.** The same case used to be refused
+  with `merge-failed`, so a script that branched on that code for it now sees `not-coherent`. A
+  delta that draws such an element but whose own additions do not need it, which used to archive,
+  is now refused too, because its flows would otherwise land naming an element the map lacks.
+- **`loam dependencies` orders the two features.** `edges[].reasons` may now hold
+  `{ "kind": "element", "element": "<id>" }`, printed as `element <id>, drawn as context and
+  introduced there`, so `order` is the order the archive accepts. That reason carries no `service`
+  field, and it can add a feature to `order`, `nodes[].dependsOn` and `cycles`. Two features each
+  drawing the other's new element form a cycle, which neither archive can break.
+
+### Fixed — `validate --feature` predicts the archive's refusal of a routed model that would not parse
+
+- The archive proves each service model it routes an addition into parses beside the merged map,
+  and refuses with `merge-failed` when one does not; the feature gate never ran that proof. An edge
+  from one new service's container to another's was called clean by `loam validate --feature` and
+  `loam status`, then refused by `loam archive`. The gate now runs the same proof and reports
+  `delta.merge-refused` (error) carrying the archive's sentence, "the merged
+  services/<id>/model.likec4 would not parse …".
+
+### Fixed — an edge from a component of a newly bound service routes like the same edge from its container
+
+- An edge drawn from a component, inside a container, of a service the feature introduces to
+  another service was refused (`delta.merge-refused`, then `merge-failed`: the merged landscape
+  would not parse), while the same edge from the container archived. The routing stopped at the
+  untagged container instead of walking to the tagged service, and resolved an unbound container to
+  its own title instead of the service. It now lands in the new service's model. The second half
+  also applies to a living service whose map box is joined to `services/<id>/` by its title rather
+  than a `metadata { service }` binding: an addition inside one of its containers is routed into
+  that service's model, as it already was for a bound box.
+
+### Fixed — `loam new --new-service <id>` binds the box it scaffolds
+
+- The scaffolded `delta.likec4` now writes `metadata { service '<id>' }` on the new service's
+  element. Without it the box was joined to `specs/<id>/` by its title alone, so retitling it
+  reported `delta.service-unknown` against the specs directory, with `covers.unknown` and
+  `service.no-requirement-delta` beside it.
+
+### Fixed — `usecase.step-contested` names a repair that exists for an edge that declares no operation
+
+- When one candidate edge for a step declares no operation (an in-process library call, say)
+  beside edges that do, nothing a step's title could say selected it, and the warning's only
+  advice was to open the step with an operation the edge does not carry. A step whose title opens
+  with that edge's own title now picks it, and the hop then names no operation
+  (`usecase.step-unlinked`, as it should). The `usecase.step-contested` message gains a clause
+  naming those titles when such a candidate exists.
+
+### Fixed — `c4.op-ungoverned` is not reported beside `c4-api.op-pending` for the same call
+
+- A call to an operation another feature in flight defines and governs (`Operations:` in that
+  feature's `specs/<provider>/spec.md`) warned twice: `c4-api.op-pending` and `c4.op-ungoverned`.
+  The second was false and sent the author to the caller's spec. It is no longer reported where the
+  feature in flight that defines the operation (the one `c4-api.op-pending` names) or another one
+  governs it. Where only a feature in flight governs an operation the living contract already has,
+  nothing orders the two, so it still fires and names that feature to archive first. Otherwise its
+  message names the three places no requirement governs it (the provider's living spec, this
+  feature's delta, a feature in flight) and the provider's requirement as the place to add
+  `Operations:`.
 
 ## [0.2.0-alpha.22] - 2026-12-09
 

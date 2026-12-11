@@ -157,13 +157,38 @@ function distinctOps(rels: readonly Rel[]): (string | undefined)[] {
 }
 
 /**
- * What a relationship can be picked by: the identifiers it DECLARES — its
- * `metadata { op }`, and the message it `publishes` or `consumes` — and never
- * its title, which is prose. An empty value names nothing: `op ''` parses, and
- * every title starts with the empty string.
+ * The identifiers a relationship DECLARES — its `metadata { op }`, and the
+ * message it `publishes` or `consumes`. An empty value names nothing: `op ''`
+ * parses, and every title starts with the empty string.
  */
 function declaredNames(rel: Rel): string[] {
   return [rel.op, rel.publishes, rel.consumes].filter((name): name is string => name !== undefined && name !== "");
+}
+
+/**
+ * What a relationship can be picked by: the names it declares, and — only for
+ * a relationship that declares NONE — its own title.
+ *
+ * The title is otherwise prose nobody wrote to be matched, and a relationship
+ * that declares a name is never picked by it: `web -> payments 'Calls
+ * authorizePayment'` is picked by `authorizePayment`, and a step titled
+ * `Calls authorizePayment` picks nothing. A relationship that declares no name
+ * had no way to be picked at all, and that hole was measured on a real fleet
+ * (2026-12-11): a library call drawn beside two operation edges between the
+ * same two products — `plow -> plumb 'Runs plumb's checks in process, as a
+ * library'` next to `submitReview` and `getReview` — left every hop over it
+ * contested for good, and the warning's own advice was to open the step's
+ * title with an operation the hop does not call. Its title is the one thing it
+ * has, so it is what picks it — read exactly as a name is (`opensWith`), case
+ * and all, and only from the start of the step's title. Picked, the hop names
+ * no operation, so it is graded exactly as when that edge is alone between the
+ * pair (`usecase.step-unlinked`, where the target is one of the fleet's
+ * services). A blank title names nothing, for the same reason `op ''` does not.
+ */
+function pickNames(rel: Rel): string[] {
+  const declared = declaredNames(rel);
+  if (declared.length > 0) return declared;
+  return rel.title === undefined || rel.title.trim() === "" ? [] : [rel.title];
 }
 
 /**
@@ -205,8 +230,9 @@ function opensWith(title: string, name: string): boolean {
 
 /**
  * The candidates a step's title picks: those that declare the name the title
- * opens with (`opensWith`). `[]` when the step has no title or its title opens
- * with no candidate's name.
+ * opens with (`opensWith`) — or, for a candidate that declares none, whose own
+ * title it opens with (`pickNames`). `[]` when the step has no title or its
+ * title opens with no candidate's name.
  *
  * This is how an author says which relationship a hop means when the map joins
  * the pair by several — `orders -> payments 'authorizePayment — authorizes the
@@ -240,14 +266,16 @@ function opensWith(title: string, name: string): boolean {
  *    since a word in a sentence is not an author naming an operation;
  *  - it must be a candidate's DECLARED identifier, matched exactly, case
  *    included — an operationId is case-sensitive, and a relationship's title is
- *    prose nobody wrote to be matched;
+ *    prose nobody wrote to be matched, except where the relationship declares
+ *    no identifier at all and its title is the only thing it can be picked by
+ *    (`pickNames`);
  *  - it only ever chooses AMONG the candidates the endpoints found, and only
  *    when they disagree: a title can never back an unbacked hop, move a hop to
  *    another tier, or overrule candidates that already agree.
  */
 function pickedByTitle(rels: readonly Rel[], title: string | undefined): Rel[] {
   if (title === undefined) return [];
-  return rels.filter((rel) => declaredNames(rel).some((name) => opensWith(title, name)));
+  return rels.filter((rel) => pickNames(rel).some((name) => opensWith(title, name)));
 }
 
 /**
@@ -270,6 +298,27 @@ export function pickingTitle(rels: readonly Rel[], title: string | undefined): s
     if (distinctOps(pickedByTitle(rels, spelled)).length === 1) return spelled;
   }
   return undefined;
+}
+
+/**
+ * The titles that pick a candidate declaring no name — that relationship's own
+ * title, which is the only thing it can be picked by (`pickNames`) — each
+ * offered once, and only where it settles the hop on its own.
+ *
+ * For the `usecase.step-contested` message, beside `pickingTitle`'s example
+ * rather than inside it: that example spells an operation id in front of the
+ * author's title, and for the hop that means the edge with no operation —
+ * a library call, a process run — it is exactly the wrong line to paste. So
+ * the message offers both, and the author knows which edge the hop means.
+ */
+export function ownTitlePicks(rels: readonly Rel[]): string[] {
+  const out: string[] = [];
+  for (const rel of rels) {
+    if (declaredNames(rel).length > 0 || rel.title === undefined || rel.title.trim() === "") continue;
+    if (out.includes(rel.title)) continue;
+    if (distinctOps(pickedByTitle(rels, rel.title)).length === 1) out.push(rel.title);
+  }
+  return out;
 }
 
 /** The `attributed` verdict over candidates already known to agree on `op`. */

@@ -134,6 +134,14 @@ export function deltaTemplate(featureId: string, touched: string[], created: str
       // gate refuses this exact string at archive, and a second spelling is
       // how a template rewording silently retires the check that guards it.
       lines.push(`    description '${SERVICE_DESCRIPTION_SENTINEL}'`);
+      // The binding to services/<id>/, as `loam seed` writes it and the adopt
+      // brief prescribes. Without it the element stood for its service only
+      // through its title, so the first thing an author does to a scaffold —
+      // give the product a human title — unbound it: the archive could no
+      // longer route the interior into the service's model, and the feature
+      // gate called specs/<id>/ a typo (`delta.service-unknown`) instead
+      // (a real fleet, 2026-12-11).
+      lines.push(`    metadata { service '${name}' }`);
       lines.push("  }");
     }
     lines.push("");

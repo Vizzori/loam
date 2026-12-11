@@ -23,7 +23,7 @@
  * list and therefore owns nothing here: the map draws its containers, which is
  * legal and is what every repository did before the extending shape existed.
  */
-import { ancestorIds } from "../../../kernel/ids/fqn/ancestors.js";
+import { ancestorIds, properAncestorIds } from "../../../kernel/ids/fqn/ancestors.js";
 import type { Elem } from "../../likec4.js";
 import { serviceResolver } from "../../resolve/service.js";
 import type { ExtendingModel } from "../contract.js";
@@ -67,16 +67,39 @@ export function ownerOf(req: OwnerRequest): (parentId: string) => ExtendingModel
   const { bindEls, living, declared, added, models } = req;
   if (models.length === 0) return () => undefined;
   const byService = new Map(models.map((m) => [m.service, m]));
-  const resolve = serviceResolver(bindEls);
+  // The modelled services are the `known` set: an element bound by no
+  // `metadata { service }` resolves through the nearest ancestor titled as
+  // one of them, never through its own title. Without it an unbound new
+  // service's container resolved to the container's title — `api`, a service
+  // that has never existed — so an edge from one of its components found no
+  // model and stayed on a map that no longer declared its source.
+  const resolve = serviceResolver(bindEls, new Set(byService.keys()));
+  const spelled = new Set(bindEls.map((e) => e.id));
+  // Declared INSIDE an addition: it lands with that addition's bytes, on the
+  // map or in the model, whether or not it carries the feature tag itself.
+  const insideAddition = (id: string): boolean =>
+    spelled.has(id) && properAncestorIds(id).some((a) => added.has(a));
   return (parentId: string): ExtendingModel | undefined => {
     if (parentId === "") return undefined;
     // Walk up until the chain reaches an id the map's namespace already holds.
     // Everything below that point has to be a declaration this delta ADDS —
-    // a child of a container the same delta introduces, or the new service
-    // element itself — because those ids will exist once the merge lands.
+    // the new service element itself, a tagged child of it, or anything the
+    // delta writes inside one of those — because those ids will exist once
+    // the merge lands.
+    //
+    // The third kind is what an untagged container is: LikeC4 does not inherit
+    // tags, so a new service's containers are not additions of their own, and
+    // the walk used to stop at them. A container's own edges still routed —
+    // their parent is the service — but a COMPONENT's parent is the container,
+    // so `svc.api.handler -> other` stayed on the map while `svc.api` and its
+    // handler went into the service's model, and the merged map could not
+    // resolve the edge's source: `merge-failed` for an edge that the same
+    // delta drawn one level up merged cleanly (a real fleet, 2026-12-11).
+    // Only inside an addition: an id spelled under a LIVING parent is still
+    // the legacy title join this guard exists for (`added` above says why).
     for (const a of ancestorIds(parentId)) {
       if (living.has(a) || declared.has(a)) break;
-      if (!added.has(a)) return undefined;
+      if (!added.has(a) && !insideAddition(a)) return undefined;
     }
     return byService.get(resolve(parentId));
   };

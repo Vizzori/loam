@@ -413,7 +413,7 @@ const HIDDEN_SNAPSHOT = [
   "covers.unknown",
   "cross.agree-confirmed", "cross.agree-unconfirmed", "cross.disagree", "cross.evidence-disjoint",
   "delta.added-conflict", "delta.added-duplicate", "delta.added-near-duplicate", "delta.baseline-invalid",
-  "delta.baseline-missing", "delta.baseline-stale", "delta.changes-nothing", "delta.invalid",
+  "delta.baseline-missing", "delta.baseline-stale", "delta.changes-nothing", "delta.element-pending", "delta.invalid",
   "delta.living-duplicate-requirement", "delta.living-requirement-id-invalid", "delta.merge-refused",
   "delta.modified-conflict", "delta.modified-pending", "delta.modified-unknown", "delta.no-delta-sections",
   "delta.no-requirements", "delta.nothing-tagged", "delta.removed-pending",
