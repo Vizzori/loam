@@ -596,6 +596,36 @@ describe("loam validate --all --base — the fleet's documents outside architect
   });
 });
 
+describe("a landscape finding about a capability or glossary document locates THAT document", () => {
+  // `primary` means exact (report.ts). These findings had no location of
+  // their own and fell back to the landscape target's, so an editor acting on
+  // the payload opened architecture/landscape.likec4 — a file with nothing to
+  // fix in it — while the message named capabilities/ or glossary/.
+  it("capability.requirement-service-scoped and link.unresolved name the spec and the page", async () => {
+    const p = await exampleFleet();
+    try {
+      const spec = await p.read("capabilities/checkout/spec.md");
+      await p.write(
+        "capabilities/checkout/spec.md",
+        `${spec}\n### Requirement: A rogue promise\nRequirement-ID: CHECKOUT-ROGUE\nThe fleet SHALL charge.\nOperations: chargeSavedCard\n\n` +
+          "#### Scenario: Charged\n- **WHEN** the customer pays\n- **THEN** the card is charged\n",
+      );
+      const term = await p.read("glossary/order.md");
+      await p.write("glossary/order.md", `${term}\nSee [the missing page](./nope.md).\n`);
+      const res = await runLoam(p.workDir, "validate", "--all", "--json");
+      type Located = { code: string; locations?: { path: string; role: string; line?: number }[] };
+      const all = (JSON.parse(res.stdout).targets as { findings: Located[] }[]).flatMap((t) => t.findings);
+      const scoped = all.find((f) => f.code === "capability.requirement-service-scoped");
+      expect(scoped?.locations).toEqual([{ path: "capabilities/checkout/spec.md", role: "primary" }]);
+      const link = all.find((f) => f.code === "link.unresolved");
+      expect(link?.locations?.[0]).toMatchObject({ path: "glossary/order.md", role: "primary" });
+      expect(link?.locations?.[0]?.line).toBeGreaterThan(1);
+    } finally {
+      await p.destroy();
+    }
+  });
+});
+
 describe("loam validate --all --base — a green over nothing says so", () => {
   it("zero targets in scope exits 0, prints that it graded nothing, and names the denominators", async () => {
     const p = await makeProject(twoServices());

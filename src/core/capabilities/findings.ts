@@ -312,6 +312,7 @@ export function capabilityDocFindings(reqs: Requirement[], id: string, where = `
         severity: "error",
         code: "capability.requirement-unidentified",
         subject: id,
+        locations: [{ path: where, role: "primary" }],
         message:
           `${where}: requirement '${r.name}' has no \`Requirement-ID:\` line. ` +
           "A capability document outlives every service that realizes it, so its requirements are identified by a stable id rather than by their heading — " +
@@ -325,6 +326,7 @@ export function capabilityDocFindings(reqs: Requirement[], id: string, where = `
         severity: "error",
         code: "capability.requirement-service-scoped",
         subject: id,
+        locations: [{ path: where, role: "primary" }],
         message:
           `${where}: requirement '${r.name}' carries \`${join.line}\`, which names ${join.names}. ` +
           "A capability requirement must be observable outside the fleet — a promise a customer could check — and these lines resolve against one service's own contract, " +
@@ -338,6 +340,7 @@ export function capabilityDocFindings(reqs: Requirement[], id: string, where = `
         severity: "error",
         code: "capability.requirement-inert-join",
         subject: id,
+        locations: [{ path: where, role: "primary" }],
         message:
           `${where}: requirement '${r.name}' carries \`${join.line}\`, which does nothing in a capability document — ` +
           `${join.why}. It parses and reads exactly like the working join one directory over, which is why it is refused ` +

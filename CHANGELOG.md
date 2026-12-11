@@ -267,6 +267,21 @@ the `landscape` target, where the run used to grade nothing.
   edge consumes it there". The code and its severity (an advisory warning that never gates
   `loam archive`) are unchanged; under `--strict` `validate` can exit 1 where it exited 0.
 
+### Fixed — a link, capability-document or glossary finding locates its own document
+
+- `link.unresolved`, `link.unreadable`, `capability.requirement-unidentified`,
+  `capability.requirement-service-scoped`, `capability.requirement-inert-join` and
+  `glossary.unlinked` carried no location of their own, so `--json` gave the target's:
+  `locations: [{ path: "architecture/landscape.likec4", role: "primary" }]` on the landscape
+  target — a file with nothing to fix in it — and the service or feature directory as `scope` on a
+  service or feature target. They now carry the document they are about as `primary`
+  (`link.unresolved` with the `line` of its first broken link), and the whole-glossary
+  `glossary.unlinked` carries `glossary` as `scope`. The three capability codes on a feature's
+  capability delta move the same way in `validate --feature`, `loam status`, `loam gate` and the
+  `issues` of `loam archive --json`, which gave the feature directory as `scope`. A CI annotation
+  built from `locations[0].path`, as CI.md's is, now names that document. Values only: the location
+  shape, code, severity and message are unchanged.
+
 ## [0.2.0-alpha.22] - 2026-12-09
 
 Everything on `main` since `0.2.0-alpha.21`: three gaps in the acceptance chain that let a check
