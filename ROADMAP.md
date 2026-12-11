@@ -18,7 +18,7 @@ acceptance tests, and implementation evidence remain ordinary files in repositor
 state inside a service. The CLI is small enough to audit, and every writer — not only archive — now
 commits through a locked, journaled transaction that a crash cannot leave half-applied.
 
-The tree contains **600 TypeScript modules in 192 source packages**, with an acyclic package graph
+The tree contains **601 TypeScript modules in 192 source packages**, with an acyclic package graph
 checked by
 [scripts/package-graph.mjs](https://github.com/Vizzori/loam/blob/main/scripts/package-graph.mjs). The
 CLI exposes **31 commands** from [src/cli.ts](https://github.com/Vizzori/loam/blob/main/src/cli.ts),
@@ -1110,10 +1110,13 @@ item gets promoted — it went from here to `## Now` and from there to
     [SCHEMA.md](SCHEMA.md)), so a wrong new edge still fails there. What is lost is the review lens:
     a docs-repo PR that only redraws the fleet or adds promises reads to its reviewer as one that
     changed nothing.
-  - **The decision, not built.** The first step is to make the silence honest: `notCompared` names
-    every family above. That is an additive change to the values of an existing `--json` key and
-    owes a CHANGELOG line. Comparing any of them is separate work, and each is a family of new stable
-    `diff.*` codes:
+  - **The silence is honest now; the comparisons are not built.** The first step landed the same
+    day: `notCompared` names every family the diff does not read as a change — the five above, and
+    obligations and permissions, service models and flows, `health.yaml`/`steps.yaml`, prose,
+    features in flight and archived (verification records included), subsystem placement, UI
+    page-specs and the files loam writes — and the human view prints them one per line. It is the complement of what the diff compares, so a
+    family the diff learns to compare leaves the list in the same change. Comparing any of them is
+    separate work, and each is a family of new stable `diff.*` codes:
     - edges added and removed over the `architecture/` project, keyed the way the spine join keys
       them;
     - capability requirements, keyed like `spec.md`'s;

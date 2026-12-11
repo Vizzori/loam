@@ -23,7 +23,8 @@ and no flag or command.
 The fixes from the Ukrainian walk add no code, flag, command or payload key. On the next
 `loam gherkin` they rename the generated `.feature` files of requirements whose names are written
 in a non-Latin script. `loam new --title` names a new feature directory by the same rule; a
-directory that exists keeps its name.
+directory that exists keeps its name. `loam diff`'s `notCompared` gains values (the last
+section); the key stays.
 
 Exit codes and one refusal code move after upgrading. `loam validate --feature` and `--all` exit 0
 (`valid: true`) on a feature that only waits for another feature in flight to add an element it
@@ -221,6 +222,26 @@ added, and nothing was renamed or retired.
   `loam verify --json` and in the text view — now reads `reported 'failed' — the entry carries a
   status and no steps (report.json: <test>)`. The verdict is still `unconfirmed`, and a cucumber
   report's note still names the failing step. No code, flag or payload key was added.
+
+### Changed — `loam diff` names every family of the docs repo it does not compare
+
+- **A quiet `loam diff --base` no longer reads as "nothing changed" about what it never compared.**
+  The diff compares, per service, the `services/<id>/` directory, `spec.md`'s requirements, the
+  OpenAPI operations and the AsyncAPI messages, and across services the `spec.md` or `arch.spec.md`
+  lines that name another service's operation or message. Its disclosure used to name
+  `arch.spec.md requirements` alone, so a branch that only drew a new call edge, added a capability
+  promise, changed a fleet flow or opened a feature printed `no fleet-meaningful changes` and named
+  nothing else. `notCompared` in `--json` now lists every other family, `arch.spec.md requirements`
+  still first: the `architecture/` project's elements, edges and deployment; fleet flows; capability
+  promises; obligations and permissions; service models and service flows; JSON Schemas;
+  `health.yaml` and `steps.yaml`; prose; features in flight and archived, verification records
+  included; subsystem placement; UI page-specs; and the files loam writes (`AGENTS.md`, `loam.json`,
+  `likec4.config.json`, the generated views). The human view prints them one per line under
+  `not compared — this diff says nothing about:` instead of the one `(not compared: …)` line.
+- **The entries are descriptions, not codes.** A script that compared `notCompared` with the
+  one-entry list needs the new values; one that checks for `arch.spec.md requirements` keeps working.
+  An entry leaves the list in the release whose diff learns to compare it. The key, the exit codes
+  and every finding are unchanged, and no code, flag or command was added.
 
 ## [0.2.0-alpha.22] - 2026-12-09
 
