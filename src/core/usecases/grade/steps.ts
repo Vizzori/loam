@@ -33,7 +33,8 @@
  * once for the disagreement, and once for whichever candidate happened to carry
  * no operation at all.
  */
-import { attributeStep, ownTitlePicks, pickingTitle, type StepAttribution, type StepScope } from "../../c4/resolve/steps.js";
+import { attributeStep, type StepAttribution, type StepScope } from "../../c4/resolve/steps.js";
+import { ownTitlePicks, pickingTitle } from "../../c4/resolve/pick/title.js";
 import type { Elem, Rel } from "../../c4/likec4.js";
 import type { ParsedStep, ParsedView } from "../../c4/parsed/dynamic-views.js";
 import { ACTOR_KINDS } from "../../vocabulary/maturity.js";
@@ -159,7 +160,7 @@ function candidateLine(rel: Rel): string {
  * indistinguishable from a right one in every rollup built over the use case,
  * and it stays wrong invisibly. The AUTHOR can pick, by opening the step's
  * title with the operation id it means (`pickedByTitle` in
- * core/c4/resolve/steps.ts), and the message leads with that repair because it
+ * core/c4/resolve/pick/title.ts), and the message leads with that repair because it
  * is the one that works in every scope. The older "draw the hop between the
  * elements that name exactly one" is still offered, last and qualified: it works
  * where the graded project declares those elements — a service's own flow over
@@ -261,7 +262,7 @@ function contestedFinding(hop: GradedStep, attribution: Contested, place: string
  * here, as the picked ones only. A pick by `op`, `publishes` or `consumes`
  * either carries its `op` or is a message hop the first guard lets go; a pick
  * by the title of an edge declaring no name at all (`pickNames` in
- * core/c4/resolve/steps.ts) carries neither, and is graded here exactly as that
+ * core/c4/resolve/pick/title.ts) carries neither, and is graded here exactly as that
  * edge would be if it were alone between the pair — which is the point of it.
  */
 function unlinkedProvider(attribution: Attributed, grading: StepGrading): string | null {

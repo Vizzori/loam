@@ -43,7 +43,7 @@ export interface ParsedStep {
    * because one join reads its opening characters: a title that opens with a
    * candidate relationship's operation id or message name, set off by
    * punctuation, picks that relationship where the map joins the pair by
-   * several (`pickedByTitle` in `../resolve/steps.ts`).
+   * several (`pickedByTitle` in `../resolve/pick/title.ts`).
    */
   title?: string;
   /** A `notes '...'` block on the step, decoded from LikeC4's rich-text shape. */

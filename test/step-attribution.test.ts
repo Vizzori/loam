@@ -31,12 +31,11 @@
 import { describe, expect, it } from "vitest";
 import {
   attributeStep,
-  ownTitlePicks,
-  pickingTitle,
   type StepAttribution,
   type StepReading,
   type StepScope,
 } from "../src/core/c4/resolve/steps.js";
+import { ownTitlePicks, pickingTitle } from "../src/core/c4/resolve/pick/title.js";
 import { loadSource, type Elem, type Rel } from "../src/core/c4/likec4.js";
 
 /* ------------------------------------------------------------------ */
