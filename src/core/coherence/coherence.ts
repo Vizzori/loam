@@ -211,7 +211,7 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
     if (arrived.length === 0) continue;
     issues.push(...revivedOperations(svc, arrived, await retired()));
   }
-  const { governedByLivingSpec, definedElsewhere, deprecatedInLiving, undeprecatedByFeature } = coherenceLookups(scope, context);
+  const { governedByLivingSpec, definedElsewhere, governedInFlight, deprecatedInLiving, undeprecatedByFeature } = coherenceLookups(scope, context);
 
   // --- taking an operation out of the contract while the fleet still calls it ---
   // ./consumed/operations.ts owns the gate; the index is built here because
@@ -271,6 +271,7 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
       pathable === undefined || contractUnreadable
         ? []
         : await serviceOperationIds(docsDir, pathable, featureDir, context);
+    let definedInFlight: string | undefined;
     if (contractUnreadable) {
       // openapi.invalid (declared.ts) already gates; one breach, one finding.
     } else if (
@@ -283,6 +284,7 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
       issues.push({ severity: "error", code: "c4-api.op-removing", message: `${svcOf(r.source)} builds new consumption on '${r.op}', which this feature removes from ${target}` });
     } else if (!available.includes(r.op)) {
       const other = await definedElsewhere(target, r.op);
+      definedInFlight = other;
       if (other !== undefined) {
         issues.push({ severity: "warn", code: "c4-api.op-pending", message: `${svcOf(r.source)} calls '${r.op}' on ${target}, defined by in-flight ${other} — archive it first` });
       } else {
@@ -296,9 +298,14 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
     // the edge that needed it, and only in repos where some other service
     // happened to reuse the name. The living half on the same line has always
     // joined per service (`governedByLivingSpec(target, …)`); this is the delta
-    // half asking it the same way.
-    if (pathable === undefined || (!(reqOps.get(pathable) ?? []).includes(r.op) && !(await governedByLivingSpec(pathable, r.op)))) {
-      issues.push({ severity: "warn", code: "c4.op-ungoverned", message: `'${r.op}' is called by ${svcOf(r.source)} but no requirement governs it` });
+    // half asking it the same way. A feature in flight governing an op it also
+    // DEFINES makes the edge the ordering dependency `c4-api.op-pending` names,
+    // not an ungoverned call; governing a LIVING op only, nothing orders the two.
+    const governed = pathable !== undefined && ((reqOps.get(pathable) ?? []).includes(r.op) || (await governedByLivingSpec(pathable, r.op)));
+    const governor = governed ? undefined : await governedInFlight(pathable ?? target, r.op);
+    if (!governed && (definedInFlight === undefined || governor === undefined)) {
+      const where = governor === undefined ? `no requirement governs it — not in ${target}'s living spec, this feature's specs/${target}/spec.md, or a feature in flight` : `only in-flight ${governor}'s requirement governs it, so archived first this call lands ungoverned — archive ${governor} first`;
+      issues.push({ severity: "warn", code: "c4.op-ungoverned", message: `'${r.op}' on ${target} is called by ${svcOf(r.source)}, but ${where}. Governance is the provider's: add \`Operations: ${r.op}\` to the requirement of ${target}'s that answers this call` });
     }
     // Lifecycle: this NEW tagged edge builds consumption on an operation the
     // living provider contract already marks deprecated. Advisory, never an

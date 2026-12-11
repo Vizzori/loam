@@ -1,12 +1,29 @@
 /**
  * Whether the model this merge would leave behind is one LikeC4 can read.
  *
- * It is here because this is the seam that HAS the other document: an extending
- * model is never parsed alone, it is parsed beside the `architecture/` project,
- * and the project the merge must be proven against is the one this very archive
- * would leave behind — the merged map, not the living one. `core/c4/splice` is
- * a pure text-to-text computation — texts in, texts out — so proving the result
- * stays with the command that decides to write.
+ * The seam that HAS the other document: an extending model is never parsed
+ * alone, it is parsed beside the `architecture/` project, and the project the
+ * merge must be proven against is the one the archive would leave behind — the
+ * merged map, not the living one. `core/c4/splice` is a pure text-to-text
+ * computation — texts in, texts out — so proving the result is a separate step.
+ *
+ * It lived in `commands/archive/plan/model/` while the archive was its only
+ * caller, and moved here when it stopped being one: `delta.merge-refused`
+ * (`core/coherence/specification/unmerged.ts`) is the feature gate's
+ * PREDICTION of the archive's merge, and it read the same merge preview without
+ * ever running this net. A delta whose routed model would not parse — an edge
+ * from one product's part to another product's part, routed into a model that
+ * sees the map and no other service's model — was predicted clean by
+ * `validate --feature` and `loam status`, and refused by the archive alone
+ * (a real fleet, 2026-12-11). Both now run this function and speak
+ * `modelMergeRefusal`'s sentence, so the prediction and the refusal cannot
+ * disagree. Not in `../merge/`: it reads `../architecture.ts` and
+ * `../load.ts`, and `../staged.ts` imports that package, so the edge back
+ * would be a cycle. And a package of its own rather than a file of
+ * `core/c4/project/` only because that package already holds five files.
+ * Its subject is `../staged.ts`'s — stage `architecture/` with a merged
+ * document in place and parse it — and the two belong together the day that
+ * package is split.
  *
  * READING the fleet's extending models used to be here too, as the other half
  * of one seam. It moved to `core/c4/service-model/fleet/extending.ts` when the
@@ -17,12 +34,12 @@
 import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { errorText } from "../../../../core/c4/likec4.js";
-import { architectureProjectDocuments } from "../../../../core/c4/project/architecture.js";
-import { asLoadedDoc, loadProject } from "../../../../core/c4/project/load.js";
-import type { DocsDir } from "../../../../core/kernel/ids/dirs.js";
-import { repoPath } from "../../../../core/envelope/json.js";
-import { landscapePath } from "../../../../core/repo/paths.js";
+import { errorText } from "../../likec4.js";
+import { architectureProjectDocuments } from "../architecture.js";
+import { asLoadedDoc, loadProject } from "../load.js";
+import type { DocsDir } from "../../../kernel/ids/dirs.js";
+import { repoPath } from "../../../envelope/json.js";
+import { landscapePath } from "../../../repo/paths.js";
 
 export interface ModelProof {
   docsDir: DocsDir;
@@ -75,6 +92,23 @@ export async function modelMergeErrors(proof: ModelProof): Promise<string[]> {
   } finally {
     if (root !== undefined) await rm(root, { recursive: true, force: true });
   }
+}
+
+/**
+ * Why the archive refuses a merged model `modelMergeErrors` found errors in —
+ * the one sentence the archive's `merge-failed` and the feature gate's
+ * `delta.merge-refused` both carry, so the refusal and its prediction read
+ * alike.
+ */
+export function modelMergeRefusal(path: string, errors: readonly string[]): string {
+  return (
+    `the merged ${path} would not parse (${errors.length} error(s): ${errors.slice(0, 3).join("; ")}) — ` +
+    `nothing was written. This model is read inside the architecture/ project — the merged landscape and the ` +
+    `other architecture/ documents — and no other service's model, so an addition fits only if every element ` +
+    `it names is in that project (a kind, tag or color nothing there declares is refused before this, by name). ` +
+    `Most often it is a reference to ANOTHER service's interior, which lives in that service's own model and is ` +
+    `not in this project — draw that call service to service on the map instead. Fix the delta, then re-run`
+  );
 }
 
 /** Mirror one authored document into the staged tree at its docs-relative path. */

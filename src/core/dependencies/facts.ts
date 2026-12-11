@@ -13,12 +13,13 @@
  * would make the graph depend on when the corpus was migrated.
  */
 import { existsSync } from "node:fs";
+import { absentContext, introducedIds } from "../c4/project/merge/pending.js";
 import type { PathableService } from "../kernel/ids/service.js";
 import { FleetContext } from "../fleet-context.js";
 import { serviceResolver } from "../c4/resolve/service.js";
 import { operations } from "../openapi/doc.js";
 import { type FeatureEntry } from "../repo/entries.js";
-import { SPEC_AXES, featurePaths, featureSpecPaths, type SpecAxis } from "../repo/paths.js";
+import { SPEC_AXES, featurePaths, featureSpecPaths, landscapePath, type SpecAxis } from "../repo/paths.js";
 import { locateServicePaths } from "../repo/service-target.js";
 import { enumeratedServiceIds, enumeratedServiceIndex } from "../repo/service-target.js";
 import type { Requirement } from "../document/spec.js";
@@ -31,7 +32,13 @@ export type DependencyReason =
       axis: SpecAxis["file"];
       identity: string;
     }
-  | { kind: "operation"; service: string; operationId: string };
+  | { kind: "operation"; service: string; operationId: string }
+  /**
+   * The feature's delta draws, as context, an element the living map does not
+   * hold and the other feature's delta introduces — `delta.element-pending`,
+   * whose merge preview is stacked on the same features in the same order.
+   */
+  | { kind: "element"; element: string };
 
 export interface DependencyEdge {
   /** The feature that consumes/modifies something. */
@@ -94,6 +101,10 @@ export interface FeatureFacts {
   }>;
   introducedOperations: Array<{ service: string; operationId: string }>;
   requiredOperations: Array<{ service: string; operationId: string }>;
+  /** The element ids the delta introduces — tagged with the feature, or nested inside one that is. */
+  introducedElements: string[];
+  /** The context elements the delta draws under a top-level element the living map does not hold. */
+  requiredElements: string[];
 }
 
 export function reqKeys(requirement: Pick<Requirement, "id" | "name">): string[] {
@@ -153,6 +164,8 @@ export async function readFacts(
   const changedRequirements: FeatureFacts["changedRequirements"] = [];
   const introducedOperations: FeatureFacts["introducedOperations"] = [];
   const requiredOperations: FeatureFacts["requiredOperations"] = [];
+  const introducedElements: string[] = [];
+  const requiredElements: string[] = [];
 
   /**
    * The operationIds a service ALREADY has, per service.
@@ -236,6 +249,25 @@ export async function readFacts(
     // `loam validate` owns that diagnosis (`delta.invalid`); inventing edges out
     // of a half-read document would be worse than the silence.
     if (doc.errors.length === 0) {
+      // The element twin of the operation edge below, read with the merge
+      // preview's own two functions (`core/c4/project/merge/pending.ts`) so the
+      // order this graph computes agrees with the one that preview stacks
+      // features in. One difference: an element two features introduce is an
+      // edge to each here, where the preview stacks the first by id.
+      // The living map is parsed only for a delta drawing something it might
+      // lack, and once per run through the context's memo.
+      const own = introducedIds(doc.elements, feature.id);
+      introducedElements.push(...own);
+      const map = landscapePath(docsDir);
+      if (doc.elements.some((e) => !own.has(e.id)) && existsSync(map)) {
+        // A map nobody can read orders nothing: `landscape.invalid` reports it,
+        // and a graph that threw here took `status` and the scorecard with it.
+        const mapIds = await context.loadLikeC4(map).then(
+          (m) => new Set(m.elements.map((e) => e.id)),
+          () => undefined,
+        );
+        if (mapIds !== undefined) requiredElements.push(...absentContext(doc.elements, feature.id, mapIds));
+      }
       // One resolver for the whole delta: `serviceOf` rebuilds its id map on
       // every call, and this loop asks once per edge. The enumerated fleet —
       // `services/` plus this feature's own `specs/` directories, the same
@@ -270,5 +302,7 @@ export async function readFacts(
     changedRequirements,
     introducedOperations,
     requiredOperations,
+    introducedElements,
+    requiredElements,
   };
 }

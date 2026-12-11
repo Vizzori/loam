@@ -78,7 +78,11 @@ export function issueFinding(i: Issue): Finding {
  * reason the merge refuses; the archive itself drops it from its gate and lets
  * its own plan refuse (`merge-failed`, the same sentence), so it is listed here
  * for the readers that file it — an `--approve` could not make the merge
- * succeed either way.
+ * succeed either way. `delta.element-pending` is the same mechanics one step
+ * earlier: the feature draws an element only another feature in flight
+ * introduces, and approving it would land an edge or a flow naming an element
+ * the living map does not have — the merge refuses, or worse, a flow lands that
+ * resolves against nothing. Only the other archive makes it true.
  *
  * `archive` refuses these under the same `not-coherent` envelope and spells
  * this verdict per issue as the additive `overridable` key, so a `--json`
@@ -94,6 +98,7 @@ const NEVER_OVERRIDABLE: ReadonlySet<IssueCode> = new Set<IssueCode>([
   "usecase.flow-invalid",
   "delta.specification-not-merged",
   "delta.merge-refused",
+  "delta.element-pending",
   "usecase.flow-unknown",
 ]);
 
@@ -139,6 +144,8 @@ export type IssueCode =
   | "delta.specification-not-merged"
   /** the archive's own C4 merge refuses this delta for a reason other than an undeclared specification name — an addition it cannot place, two elements bound to different services, a block it cannot carry — so `loam archive` would refuse it with `merge-failed`, naming the same reason; predicted here so `validate --feature`, `validate --all` and `status` stop calling the feature ready. Fix the delta as the reason says; no re-run succeeds without it */
   | "delta.merge-refused"
+  /** the delta draws, as untagged context, an element the living map does not have and another feature in flight introduces — an ordering dependency: its documents are graded against the map that feature's merge leaves, and `loam archive` refuses this one (gating warning, never overridable) until that feature has archived. Archive it first; re-running after it lands succeeds */
+  | "delta.element-pending"
   /** E1 — a requirement governs an operation its service's OpenAPI does not define */
   | "spec-api.op-undefined"
   /** E1, softened — the operation is defined by another feature still in flight; archive that one first */

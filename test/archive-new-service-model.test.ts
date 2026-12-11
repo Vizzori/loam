@@ -100,6 +100,148 @@ describe("a feature whose delta draws nothing inside its new service", () => {
 });
 
 /**
+ * An edge drawn from a COMPONENT of the new service to another service's
+ * top-level element. A new service's containers carry no feature tag of their
+ * own — LikeC4 does not inherit tags — so the routing walk stopped at the
+ * container: the container and its component went into the new model, the
+ * component's edge stayed on the map, and the merged map could not resolve its
+ * source. `delta.merge-refused` and then `merge-failed`, for an edge that drawn
+ * from the container one level up merged cleanly (a real fleet, 2026-12-11,
+ * which flattened every part of two products into containers to get past it).
+ */
+describe("an edge from a component inside a new service", () => {
+  const landscape = LANDSCAPE.replace("  element person\n", "  element person\n  element container\n  element component\n");
+  const delta = (source: string): string => `specification {
+  element softwareSystem
+  element container
+  element component
+  tag FEAT-1
+}
+
+model {
+  paymentService = softwareSystem 'payment-service'
+  paymentSplitService = softwareSystem 'payment-split-service' {
+    #FEAT-1
+    description 'Splits a payment across payees'
+    api = container 'api' {
+      handler = component 'split handler'
+    }
+  }
+  ${source} -> paymentService 'Authorizes each share' {
+    #FEAT-1
+  }
+  paymentService -> paymentSplitService 'Calls createSplit' {
+    #FEAT-1
+    metadata { op 'createSplit' }
+  }
+}
+`;
+
+  for (const source of ["paymentSplitService.api", "paymentSplitService.api.handler"]) {
+    it(`routes into the new service's model from ${source.split(".").length === 2 ? "the container" : "the component"}, and the gate predicts no refusal`, async () => {
+      expect(landscape).toContain("element component");
+      const p = await makeProject({
+        ...coherentFixture(),
+        "architecture/landscape.likec4": landscape,
+        "features/FEAT-1-split/delta.likec4": delta(source),
+      });
+      try {
+        const gate = await findings(p.workDir, "--feature", "FEAT-1");
+        expect(gate.filter((f) => f.severity === "error").map((f) => f.code)).toEqual([]);
+
+        const res = await runLoam(p.workDir, "archive", "FEAT-1");
+        expect(res.out).not.toContain("merge-failed");
+        expect(res.code).toBe(0);
+        const model = await p.read(NEW_MODEL);
+        expect(model).toContain(`${source} -> paymentService 'Authorizes each share'`);
+        expect(model).toContain("handler = component 'split handler'");
+        // The map keeps the box and the service-to-service call, never the interior.
+        const map = await p.read("architecture/landscape.likec4");
+        expect(map).not.toContain("handler");
+        expect(map).not.toContain("Authorizes each share");
+
+        const after = await findings(p.workDir, "--all");
+        expect(after.filter((f) => f.severity === "error" && (f.code.startsWith("c4.") || f.code.startsWith("landscape.")))).toEqual([]);
+      } finally {
+        await p.destroy();
+      }
+    }, 60_000);
+  }
+});
+
+/**
+ * An edge between two products' PARTS. It is routed into the source product's
+ * model, which is read beside the map and no other service's model, so the
+ * archive refuses it — by design, and its message says to draw the call service
+ * to service. What was wrong is that the feature gate never said so: its
+ * prediction read the merge preview without the archive's second parse net, the
+ * one over routed models, so `validate --feature` and `loam status` called the
+ * feature ready and the refusal arrived only from `loam archive` (a real fleet,
+ * 2026-12-11, found by archiving a scratch copy).
+ */
+describe("an edge from one new service's container to another's", () => {
+  const landscape = LANDSCAPE.replace("  element person\n", "  element person\n  element container\n");
+  const delta = `specification {
+  element softwareSystem
+  element container
+  tag FEAT-1
+}
+
+model {
+  paymentService = softwareSystem 'payment-service'
+  paymentSplitService = softwareSystem 'payment-split-service' {
+    #FEAT-1
+    description 'Splits a payment across payees'
+    api = container 'api'
+  }
+  ledgerService = softwareSystem 'ledger-service' {
+    #FEAT-1
+    description 'Keeps the ledger'
+    writer = container 'writer'
+  }
+  paymentSplitService.api -> ledgerService.writer 'Records each share' {
+    #FEAT-1
+  }
+  paymentService -> paymentSplitService 'Calls createSplit' {
+    #FEAT-1
+    metadata { op 'createSplit' }
+  }
+}
+`;
+
+  it("is predicted by the feature gate with the archive's own reason, and the archive refuses it the same way", async () => {
+    expect(landscape).toContain("element container");
+    const p = await makeProject({
+      ...coherentFixture(),
+      "architecture/landscape.likec4": landscape,
+      "features/FEAT-1-split/delta.likec4": delta,
+      "features/FEAT-1-split/specs/ledger-service/spec.md": FEATURE_SPEC.replace(/payment-split-service/g, "ledger-service").replace(
+        /^Operations:.*$/m,
+        "",
+      ),
+    });
+    try {
+      const refused = (await findings(p.workDir, "--feature", "FEAT-1")).filter((f) => f.code === "delta.merge-refused");
+      expect(refused).toHaveLength(1);
+      expect(refused[0]?.severity).toBe("error");
+      expect(refused[0]?.message).toContain(`the merged ${NEW_MODEL} would not parse`);
+      expect(refused[0]?.message).toContain("draw that call service to service on the map instead");
+
+      const res = await runLoam(p.workDir, "archive", "FEAT-1", "--json");
+      expect(res.code).toBe(1);
+      const archived = JSON.parse(res.stdout) as { error: { code: string; message: string } };
+      expect(archived.error.code).toBe("merge-failed");
+      // One reason, word for word: the prediction carries the refusal's sentence.
+      expect(archived.error.message.startsWith("archive FEAT-1 failed: the merged ")).toBe(true);
+      expect(refused[0]?.message).toContain(archived.error.message.slice("archive FEAT-1 failed: ".length));
+      expect(p.exists(NEW_MODEL)).toBe(false);
+    } finally {
+      await p.destroy();
+    }
+  }, 60_000);
+});
+
+/**
  * The OWNER of a service the archive creates. intent.md's `owner:` answers for
  * the change, and a service the change brings into being has no other owner on
  * record — so the living spec.md and arch.spec.md the archive writes for it took

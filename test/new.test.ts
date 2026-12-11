@@ -210,6 +210,38 @@ describe("templates", () => {
     });
   });
 
+  /**
+   * The new service's box is BOUND to its directory, as `loam seed` writes and
+   * the adopt brief prescribes. Unbound, the box stood for its service only
+   * through its title, so giving the product a human title — the first edit an
+   * author makes — unhooked specs/<id>/ from it: the feature gate called the
+   * directory a typo, and the archive could not route the service's interior
+   * into its model (a real fleet, 2026-12-11).
+   */
+  it("delta.likec4 binds the new service, so retitling its box keeps specs/<id>/ attached", async () => {
+    await withProject({}, async (p) => {
+      await scaffold(p);
+      const path = "features/FEAT-101-payment-splitting/delta.likec4";
+      const delta = await p.read(path);
+      const block = delta.slice(delta.indexOf("= softwareSystem 'payment-split-service'"));
+      expect(block.slice(0, block.indexOf("\n  }"))).toContain("metadata { service 'payment-split-service' }");
+
+      await p.write(path, delta.replace("softwareSystem 'payment-split-service'", "softwareSystem 'Payment splitting'"));
+      const validated = await runLoam(p.workDir, "validate", "--feature", "FEAT-101", "--json");
+      const findings = (
+        JSON.parse(validated.stdout) as { targets: Array<{ findings: Array<{ code: string; subject?: string; message: string }> }> }
+      ).targets.flatMap((t) => t.findings);
+      expect(findings.map((f) => f.code)).toContain("delta.valid");
+      // payment-service is only touched, and this fixture has no services/ for
+      // it: its own `delta.service-unknown` is expected and not the point.
+      const aboutNew = findings.filter(
+        (f) => f.subject === "payment-split-service" || f.message.includes("payment-split-service") || f.message.includes("Payment splitting"),
+      );
+      expect(aboutNew.map((f) => f.code)).not.toContain("delta.service-unknown");
+      expect(aboutNew.map((f) => f.code)).not.toContain("service.no-requirement-delta");
+    });
+  });
+
   it("delta.likec4 shows the operationId spine in a commented example", async () => {
     await withProject({}, async (p) => {
       await scaffold(p);
@@ -1027,8 +1059,10 @@ describe("--json contract and failures", () => {
       );
       expect(res.code).toBe(0);
       const delta = await p.read("features/FEAT-1/delta.likec4");
-      // declared once, as the new service it was flagged to be
-      expect(delta.split("'svc-a'").length - 1).toBe(1);
+      // declared once, as the new service it was flagged to be — and bound to
+      // its directory, which is the one other place its id is spelled
+      expect(delta.split("softwareSystem 'svc-a'").length - 1).toBe(1);
+      expect(delta.split("metadata { service 'svc-a' }").length - 1).toBe(1);
       expect(await readFile(`${p.docsDir}/features/FEAT-1/specs/svc-a/spec.md`, "utf8")).toContain(
         "ADDED",
       );

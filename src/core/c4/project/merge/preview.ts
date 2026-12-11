@@ -13,7 +13,7 @@
  */
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { loadFile, type LoadedDoc } from "../../likec4.js";
+import { loadFile, type Elem, type LoadedDoc } from "../../likec4.js";
 import { createdServiceModels } from "../../service-model/created/models.js";
 import { UndeclaredNamesError, type ExtendingModel, type KindTags, type LandscapePlan } from "../../splice/contract.js";
 import { planLandscapeMerge } from "../../splice/landscape-merge.js";
@@ -22,6 +22,7 @@ import type { ProjectDocument, UndeclaredName } from "../../splice/vocabulary/un
 import { decodeDocument } from "../../../kernel/document-bytes.js";
 import type { DocsDir, FeatureDir } from "../../../kernel/ids/dirs.js";
 import { featurePaths, landscapePath } from "../../../repo/paths.js";
+import { inFlightStack, stackedMap, type PendingElement } from "./pending.js";
 
 /** What the merge preview is computed from: the feature, and what the caller already holds. */
 export interface MergePreviewRequest {
@@ -76,6 +77,30 @@ export interface MergePreviewRequest {
   projectDocuments?: () => Promise<readonly ProjectDocument[]>;
 }
 
+/**
+ * The features in flight this preview was merged on top of, because the delta
+ * draws an element only they introduce (`./pending.ts`). Present on every arm
+ * a stacked preview can end in, so a reader files the ordering whatever the
+ * merge then said.
+ */
+export interface InFlight {
+  /** The elements the delta draws that the living map lacks, each with the feature that introduces it. */
+  pending: readonly PendingElement[];
+  /** Every feature merged first, in the order the archives must run. */
+  after: readonly string[];
+  /**
+   * Present when one of those merges was refused, stacked in that order: the
+   * preview is then the living map alone, which is not the map this feature
+   * will land on, so nothing drawn over it says anything about this feature.
+   */
+  refused?: { featureId: string; reason: string };
+  /**
+   * The features that wait on THIS one while it waits on them — no order of
+   * archives merges either (`./pending.ts`). Empty when there is none.
+   */
+  cycle: readonly string[];
+}
+
 /** What the landscape looks like after this feature's C4 delta is spliced in. */
 export type MergedLandscape =
   /**
@@ -83,9 +108,9 @@ export type MergedLandscape =
    * every addition is routed into a model — and the living landscape stands.
    * `missing` as on `failed`, for what a routed model lacks.
    */
-  | { kind: "living"; missing?: readonly UndeclaredName[] }
+  | { kind: "living"; missing?: readonly UndeclaredName[]; inFlight?: InFlight }
   /** The merge preview, as authored bytes — with `missing` as on `failed`, for what a routed model lacks. */
-  | { kind: "merged"; content: string; missing?: readonly UndeclaredName[] }
+  | { kind: "merged"; content: string; missing?: readonly UndeclaredName[]; inFlight?: InFlight }
   /** The merge could not be computed; `planLandscape` owns the refusal and says why. */
   | {
       kind: "failed";
@@ -96,6 +121,7 @@ export type MergedLandscape =
        * gate files as a finding of its own (`core/coherence/specification/`).
        */
       missing?: readonly UndeclaredName[];
+      inFlight?: InFlight;
     };
 
 /**
@@ -150,16 +176,17 @@ export async function mergedLandscape(req: MergePreviewRequest): Promise<MergedL
   if (planned.kind === "failed") return planned;
   if (planned.kind === "none") return { kind: "living" };
   const { plan } = planned;
-  const missing = plan.undeclared === undefined ? {} : { missing: plan.undeclared };
-  return plan.content === null ? { kind: "living", ...missing } : { kind: "merged", content: plan.content, ...missing };
+  const extra = { ...(plan.undeclared === undefined ? {} : { missing: plan.undeclared }), ...inFlightOf(planned) };
+  return plan.content === null ? { kind: "living", ...extra } : { kind: "merged", content: plan.content, ...extra };
 }
 
 /** Both halves of the C4 merge as the archive would write them, or the honest refusal to say. */
 export type MergePreview =
-  /** `missing` as on `MergedLandscape`'s `failed`. */
-  | { kind: "failed"; reason: string; missing?: readonly UndeclaredName[] }
+  /** `missing` and `inFlight` as on `MergedLandscape`'s `failed`. */
+  | { kind: "failed"; reason: string; missing?: readonly UndeclaredName[]; inFlight?: InFlight }
   | {
       kind: "planned";
+      inFlight?: InFlight;
       /** As on `MergedLandscape`: what a routed model lacks, reported beside the content. */
       missing?: readonly UndeclaredName[];
       /** The merged landscape, or null when the archive leaves the map as it is. */
@@ -171,6 +198,13 @@ export type MergePreview =
        * draws inside the new service. A model the merge does not touch is absent.
        */
       models: ReadonlyMap<string, string>;
+      /**
+       * The keys of `models` the merge ROUTED an addition into — the ones the
+       * archive proves parse beside the merged map before it writes
+       * (`../proof/model.ts`). A created model nothing was routed into is
+       * written as the archive creates it, unproven, so it is not listed.
+       */
+      routed: readonly string[];
     };
 
 /**
@@ -189,10 +223,12 @@ export type MergePreview =
  * argument above, one document further.
  *
  * NOT THE MODEL'S PARSE NET. The archive proves each merged model parses beside
- * the merged map before it writes (`commands/archive/plan/model/extending.ts`);
- * a reader of this preview stages the same pair and parses it anyway, so a
- * model that would not parse reaches that reader as LikeC4 errors rather than
- * as a verdict here.
+ * the merged map before it writes (`../proof/model.ts`, which this package may
+ * not import — `../staged.ts` imports this one); a reader of this preview runs
+ * that net itself, so a model that would not parse reaches it as LikeC4 errors
+ * rather than as a verdict here. `delta.merge-refused` runs exactly the
+ * archive's net over `routed` (`core/coherence/specification/unmerged.ts`),
+ * and the service-local flow grader stages the same pair and parses it.
  *
  * `models` must be supplied for the same reason it exists on the request: a
  * preview without the fleet's extending models routes nothing, and every model
@@ -201,7 +237,7 @@ export type MergePreview =
 export async function previewMerge(req: MergePreviewRequest): Promise<MergePreview> {
   const planned = await plannedMerge(req);
   if (planned.kind === "failed") return planned;
-  if (planned.kind === "none") return { kind: "planned", landscape: null, models: new Map() };
+  if (planned.kind === "none") return { kind: "planned", landscape: null, models: new Map(), routed: [] };
   const { plan, created, deltaText, kindTags } = planned;
   const models = new Map<string, string>(created.map((m) => [m.path, m.text]));
   try {
@@ -211,13 +247,15 @@ export async function previewMerge(req: MergePreviewRequest): Promise<MergePrevi
       models.set(additions.model.path, spliceModel({ additions, deltaText, featureId: req.featureId, deltaKindTags: kindTags }));
     }
   } catch (err) {
-    return { kind: "failed", reason: err instanceof Error ? err.message : String(err) };
+    return { kind: "failed", reason: err instanceof Error ? err.message : String(err), ...inFlightOf(planned) };
   }
   return {
     kind: "planned",
     landscape: plan.content,
     models,
+    routed: plan.models.map((additions) => additions.model.path),
     ...(plan.undeclared === undefined ? {} : { missing: plan.undeclared }),
+    ...inFlightOf(planned),
   };
 }
 
@@ -225,11 +263,12 @@ export async function previewMerge(req: MergePreviewRequest): Promise<MergePrevi
 type PlannedMerge =
   /** No delta or no map: the archive merges nothing into either. */
   | { kind: "none" }
-  /** `missing` as on `MergedLandscape`'s `failed`. */
-  | { kind: "failed"; reason: string; missing?: readonly UndeclaredName[] }
+  /** `missing` and `inFlight` as on `MergedLandscape`'s `failed`. */
+  | { kind: "failed"; reason: string; missing?: readonly UndeclaredName[]; inFlight?: InFlight }
   | {
       kind: "plan";
       plan: LandscapePlan;
+      inFlight?: InFlight;
       /** The models the archive would create, as it creates them, before any routed interior is spliced in. */
       created: readonly ExtendingModel[];
       deltaText: string;
@@ -248,6 +287,17 @@ async function plannedMerge(req: MergePreviewRequest): Promise<PlannedMerge> {
       reason: `delta.likec4 has ${delta.errors.length} parse error(s) — a feature's own documents cannot be graded against a map that does not parse`,
     };
   }
+  // The living map, parsed at most once and only when something asks.
+  let mapRead: Promise<readonly Elem[]> | undefined;
+  const mapElements = () => (mapRead ??= (req.load ?? loadFile)(landscape).then((doc) => doc.elements));
+  // The features in flight this delta waits on, merged first (`./pending.ts`).
+  const stack = await inFlightStack({
+    docsDir: req.docsDir,
+    featureId: req.featureId,
+    delta,
+    mapElements,
+    ...(req.load === undefined ? {} : { load: req.load }),
+  });
   // The models the archive will CREATE route exactly as the living ones do —
   // a new service's interior lands in its new model, never on the map — so a
   // preview asking for the routing gets them too (`createdServiceModels` says why).
@@ -258,17 +308,39 @@ async function plannedMerge(req: MergePreviewRequest): Promise<PlannedMerge> {
           docsDir: req.docsDir,
           featureDir: req.featureDir,
           featureId: req.featureId,
-          drawn: [...(await (req.load ?? loadFile)(landscape)).elements, ...delta.elements.filter((e) => e.tags.includes(req.featureId))],
+          drawn: [...(await mapElements()), ...delta.elements.filter((e) => e.tags.includes(req.featureId))],
         });
-  const models = req.models === undefined ? undefined : [...req.models, ...created];
   // As `planLandscape` passes it: without the table every edge of a tagged
   // kind is a statement the splice cannot locate, and the preview fails a
   // feature's flows over a merge the archive itself computes.
   const kindTags = delta.specification?.relationshipKindTags ?? {};
+  let inFlight: { inFlight?: InFlight } = {};
   try {
     const deltaText = await text(deltaPath);
+    const livingText = await text(landscape);
+    const stacked =
+      stack === undefined
+        ? undefined
+        : await stackedMap(
+            {
+              docsDir: req.docsDir,
+              landscapeText: livingText,
+              mapElements: await mapElements(),
+              ...(req.models === undefined ? {} : { models: req.models }),
+              ...(req.projectDocuments === undefined ? {} : { projectDocuments: req.projectDocuments }),
+            },
+            stack.order,
+          );
+    if (stack !== undefined) {
+      const refused = stacked?.kind === "refused" ? { refused: { featureId: stacked.featureId, reason: stacked.reason } } : {};
+      inFlight = { inFlight: { pending: stack.pending, after: stack.order.map((f) => f.id), cycle: stack.cycle, ...refused } };
+    }
+    // The stack's models, not the living ones, where there is a stack: an edge
+    // into a stacked service's interior routes into the model its archive creates.
+    const base = stacked?.kind === "stacked" ? stacked : undefined;
+    const models = req.models === undefined ? undefined : [...(base?.models ?? req.models), ...created];
     const plan = await planLandscapeMerge({
-      landscapeText: await text(landscape),
+      landscapeText: base?.landscapeText ?? livingText,
       deltaText,
       deltaElements: delta.elements,
       newEls: delta.elements.filter((e) => e.tags.includes(req.featureId)),
@@ -282,11 +354,19 @@ async function plannedMerge(req: MergePreviewRequest): Promise<PlannedMerge> {
       ...(req.projectDocuments === undefined ? {} : { projectDocuments: req.projectDocuments }),
       undeclared: "report",
     });
-    return { kind: "plan", plan, created, deltaText, kindTags };
+    // Stacked, the map differs from the living one even where this delta adds
+    // nothing to it: "leave the map as it is" would drop what the stack merged.
+    const merged = base === undefined || plan.content !== null ? plan : { ...plan, content: base.landscapeText };
+    return { kind: "plan", plan: merged, created, deltaText, kindTags, ...inFlight };
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
-    return { kind: "failed", reason, ...(err instanceof UndeclaredNamesError ? { missing: err.missing } : {}) };
+    return { kind: "failed", reason, ...(err instanceof UndeclaredNamesError ? { missing: err.missing } : {}), ...inFlight };
   }
+}
+
+/** The `inFlight` field to spread onto an answer, present only when the preview was stacked. */
+function inFlightOf(planned: { inFlight?: InFlight }): { inFlight?: InFlight } {
+  return planned.inFlight === undefined ? {} : { inFlight: planned.inFlight };
 }
 
 /** Read a document loam is about to hand LikeC4, refusing the encodings that decode as empty. */

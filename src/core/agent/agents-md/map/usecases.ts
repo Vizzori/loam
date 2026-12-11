@@ -50,8 +50,9 @@ export const USECASE_VIEWS = `- Business use cases are \`dynamic view\`s, and \`
   edges naming different operations, open the step's title with the operation id
   the hop means and then punctuation —
   \`orders -> payments 'authorizePayment — authorizes the payment'\`
-  (or the message it publishes or consumes) — or the hop stays
-  \`usecase.step-contested\`: loam never picks one for you. Every message names
+  (or the message it publishes or consumes; an edge that declares none of
+  those, such as a library call, is picked by opening with its own title) — or
+  the hop stays \`usecase.step-contested\`: loam never picks one for you. Every message names
   the file the view was written in, never the landscape.
 - A fleet flow says which test SUITES it runs in with \`#suite-<name>\` tags —
   a separate prefix from \`#cap-\`, many-to-many (one view may carry several),

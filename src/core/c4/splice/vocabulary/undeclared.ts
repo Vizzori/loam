@@ -29,7 +29,7 @@
  * too, as a declaration to MOVE rather than one to add: declared twice, it is a
  * duplicate in the project the renderer reads. An extending model is proved
  * inside the `architecture/` project with the merged map in it
- * (`commands/archive/plan/model/extending.ts`, `modelMergeErrors`), so what that
+ * (`core/c4/project/proof/model.ts`, `modelMergeErrors`), so what that
  * project declares serves what is routed into the model, and so does the model's
  * own tags-only `specification { }`, which SCHEMA calls legal beside an `extend`.
  *

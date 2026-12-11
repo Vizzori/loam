@@ -99,7 +99,9 @@ export type StagedProject =
        * Set when the MERGE refused, before any document was staged: the
        * documents were never read, so a caller files nothing about them — the
        * refusal is `delta.merge-refused`'s (`core/coherence/specification/`),
-       * or `delta.invalid`'s when the delta itself does not parse.
+       * `delta.element-pending`'s when the merge waits on a feature in flight
+       * whose stacked merge was refused, or `delta.invalid`'s when the delta
+       * itself does not parse.
        */
       unmerged?: true;
     };

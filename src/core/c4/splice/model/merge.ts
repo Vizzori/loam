@@ -24,9 +24,10 @@
  * WHAT THIS DOES NOT DO IS PROVE THE RESULT. The landscape merge parses its own
  * output because a landscape is a self-contained document; an extending model
  * is not — it is read beside the `architecture/` project, and staging that set
- * means touching the docs repo. So the parse net lives with the caller
- * (`commands/archive/plan/model/extending.ts`), which is also the side that
- * holds the merged MAP the model must be proven against.
+ * means touching the docs repo. So the parse net lives outside this package
+ * (`core/c4/project/proof/model.ts`), run by the callers that hold the merged
+ * MAP the model must be proven against: the archive, and the feature gate that
+ * predicts it.
  */
 import type { Elem } from "../../likec4.js";
 import { scanModel, type ScanKinds, type ScannedModel } from "../../source-scan.js";

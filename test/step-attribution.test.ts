@@ -31,6 +31,7 @@
 import { describe, expect, it } from "vitest";
 import {
   attributeStep,
+  ownTitlePicks,
   pickingTitle,
   type StepAttribution,
   type StepReading,
@@ -527,6 +528,41 @@ describe("attributeStep lets the step's title pick among candidates that disagre
     });
   });
 
+  it("picks a candidate declaring no name by its own title, which then names no operation", () => {
+    // A library call beside an operation edge between the same pair. Its title
+    // is the one thing it has: before, no title could pick it, and every hop
+    // over it stayed contested whatever the author wrote.
+    const call = { ...rel("web", "orders", "createOrder"), title: "Calls createOrder" };
+    const library = { ...rel("web", "orders"), title: "Runs the order rules as a library" };
+    const scope = containerScope([call, library]);
+    for (const title of ["Runs the order rules as a library", "Runs the order rules as a library: the order is refused"]) {
+      expect(attributeStep(titled("web", "orders", title), scope)).toStrictEqual({
+        from: "web",
+        to: "orders",
+        verdict: "attributed",
+        tier: 1,
+        rels: [library],
+      });
+    }
+    for (const title of [
+      // Read exactly as a name is: case included, from the start, and never
+      // with further words straight after it.
+      "runs the order rules as a library",
+      "It runs the order rules as a library",
+      "Runs the order rules as a library and then refuses",
+      // A candidate that DECLARES a name is never picked by its title: that is
+      // prose, and the name is how it is picked.
+      "Calls createOrder",
+    ]) {
+      expect(attributeStep(titled("web", "orders", title), scope).verdict).toBe("contested");
+    }
+  });
+
+  it("never picks by a blank title, which names nothing", () => {
+    const scope = containerScope([rel("web", "orders", "createOrder"), { ...rel("web", "orders"), title: "  " }]);
+    expect(attributeStep(titled("web", "orders", "  — x"), scope).verdict).toBe("contested");
+  });
+
   it("never picks by an empty `op ''`, which parses and names nothing", () => {
     // Every title starts with the empty string, so without the guard an
     // `op ''` would be picked by any title opening with a separator.
@@ -556,5 +592,24 @@ describe("pickingTitle offers only a title that would settle the hop", () => {
       "getOrder — orderPlaced — x",
     );
     expect(pickingTitle([call, event], "the order")).toBeUndefined();
+  });
+});
+
+describe("ownTitlePicks offers the title that picks an edge declaring no name", () => {
+  it("offers each such edge's own title once, and only where it settles the hop", () => {
+    const call = { ...rel("web", "orders", "createOrder"), title: "Runs the rules" };
+    const library = { ...rel("web", "orders"), title: "Runs the rules as a library" };
+    const twin = { ...rel("web", "orders"), title: "Runs the rules as a library" };
+    const untitled = rel("web", "orders");
+    const rels = [call, library, twin, untitled];
+    expect(ownTitlePicks(rels)).toEqual(["Runs the rules as a library"]);
+    expect(attributeStep(titled("web", "orders", "Runs the rules as a library"), containerScope(rels))).toMatchObject({
+      verdict: "attributed",
+      rels: [library, twin],
+    });
+    // A title that is also another candidate's operation id picks both, which
+    // settles nothing: it is not offered.
+    const clash = { ...rel("web", "orders"), title: "createOrder" };
+    expect(ownTitlePicks([call, clash])).toEqual([]);
   });
 });

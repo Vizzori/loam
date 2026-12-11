@@ -12,8 +12,8 @@
  * The map is not the only document the C4 axis writes. What a delta nests
  * INSIDE a service belongs to that service's `model.likec4` when the model
  * extends the map — the splicer routes it there, this stages the write, and
- * `./model/extending.ts` proves the result parses beside the merged map before
- * anything lands.
+ * `core/c4/project/proof/model.ts` proves the result parses beside the merged
+ * map before anything lands.
  *
  * `planFlows` at the bottom is the other half of the same axis and shares this
  * module for that reason rather than for the file cap: both write into
@@ -36,7 +36,7 @@ import { enumeratedServiceIds, locateServicePaths } from "../../../core/repo/ser
 import { featureSpecServices } from "../../../core/repo/repo.js";
 import { createdServiceModels } from "../../../core/c4/service-model/created/models.js";
 import { extendingModels } from "../../../core/c4/service-model/fleet/extending.js";
-import { modelMergeErrors } from "./model/extending.js";
+import { modelMergeErrors, modelMergeRefusal } from "../../../core/c4/project/proof/model.js";
 import { type Gated, type Plan } from "./state.js";
 import { CodedFailure, repoPath } from "../../../core/envelope/json.js";
 import { featurePaths } from "../../../core/repo/paths.js";
@@ -173,17 +173,7 @@ export async function planLandscape(
           landscape: plan.content,
           model: { path: additions.model.path, content },
         });
-        if (errors.length > 0) {
-          throw new CodedFailure(
-            "merge-failed",
-            `the merged ${additions.model.path} would not parse (${errors.length} error(s): ${errors.slice(0, 3).join("; ")}) — ` +
-              `nothing was written. This model is read inside the architecture/ project — the merged landscape and the ` +
-              `other architecture/ documents — and no other service's model, so an addition fits only if every element ` +
-              `it names is in that project (a kind, tag or color nothing there declares is refused before this, by name). ` +
-              `Most often it is a reference to ANOTHER service's interior, which lives in that service's own model and is ` +
-              `not in this project — draw that call service to service on the map instead. Fix the delta, then re-run`,
-          );
-        }
+        if (errors.length > 0) throw new CodedFailure("merge-failed", modelMergeRefusal(additions.model.path, errors));
         writes.push(planWrite(join(config.docsDir, ...additions.model.path.split("/")), content));
         const created = fresh.some((m) => m.path === additions.model.path);
         if (created) modelled.add(additions.model.service);

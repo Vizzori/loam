@@ -522,6 +522,70 @@ describe("pending ops: op missing here but defined by another ACTIVE feature's o
     expect(pending[0]!.message).toContain("archive");
   });
 
+  /**
+   * The requirement governing an operation sits with the PROVIDER, beside the
+   * contract the in-flight feature adds — so the call is an ordering
+   * dependency, and `c4-api.op-pending` is the one finding it earns. The gate
+   * used to ask only this feature's specs and the living ones, and said "no
+   * requirement governs it" beside the pending warning, which sent the author
+   * to write a second requirement on the caller's side (a real fleet,
+   * 2026-12-11).
+   */
+  it("E2 is one pending warning when the in-flight feature also governs the op — never c4.op-ungoverned beside it", async () => {
+    const issues = await coherenceOf({
+      [`${FEATURE_REL}/delta.likec4`]: delta(`  a = softwareSystem 'caller-svc'
+  b = softwareSystem 'provider-svc'
+  a -> b 'Calls sharedOp' {
+    #FEAT-1
+    metadata { op 'sharedOp' }
+  }`),
+      [`${OTHER_REL}/specs/provider-svc/openapi.yaml`]: openapiWith("sharedOp"),
+      [`${OTHER_REL}/specs/provider-svc/spec.md`]: specDelta("sharedOp"),
+    });
+    expect(errors(issues)).toEqual([]);
+    expect(warns(issues).map((i) => i.code)).toEqual(["c4-api.op-pending"]);
+    expect(warns(issues)[0]!.message).toContain("FEAT-2");
+  });
+
+  it("E2 still says c4.op-ungoverned when nothing in flight governs the op either, and sends the author to the provider", async () => {
+    const issues = await coherenceOf({
+      [`${FEATURE_REL}/delta.likec4`]: delta(`  a = softwareSystem 'caller-svc'
+  b = softwareSystem 'provider-svc'
+  a -> b 'Calls sharedOp' {
+    #FEAT-1
+    metadata { op 'sharedOp' }
+  }`),
+      [`${OTHER_REL}/specs/provider-svc/openapi.yaml`]: openapiWith("sharedOp"),
+      // Governs the op for a DIFFERENT service: the join is per provider.
+      [`${OTHER_REL}/specs/unrelated-svc/spec.md`]: specDelta("sharedOp"),
+    });
+    const ungoverned = warns(issues).filter((i) => i.code === "c4.op-ungoverned");
+    expect(ungoverned).toHaveLength(1);
+    expect(ungoverned[0]!.message).toContain("'sharedOp' on provider-svc is called by caller-svc");
+    expect(ungoverned[0]!.message).toContain("`Operations: sharedOp`");
+  });
+
+  it("E2 keeps c4.op-ungoverned for a LIVING op only a feature in flight governs, naming that feature to archive first", async () => {
+    // Nothing orders the two: the op is already in the living contract, so no
+    // c4-api.op-pending fires and `loam dependencies` draws no edge. Archived
+    // first, this feature would land a call nothing governs yet.
+    const issues = await coherenceOf({
+      [`${FEATURE_REL}/delta.likec4`]: delta(`  a = softwareSystem 'caller-svc'
+  b = softwareSystem 'provider-svc'
+  a -> b 'Calls sharedOp' {
+    #FEAT-1
+    metadata { op 'sharedOp' }
+  }`),
+      "services/provider-svc/openapi.yaml": openapiWith("sharedOp"),
+      [`${OTHER_REL}/specs/provider-svc/spec.md`]: specDelta("sharedOp"),
+    });
+    expect(warns(issues).map((i) => i.code)).not.toContain("c4-api.op-pending");
+    const ungoverned = warns(issues).filter((i) => i.code === "c4.op-ungoverned");
+    expect(ungoverned).toHaveLength(1);
+    expect(ungoverned[0]!.message).toContain("only in-flight FEAT-2's requirement governs it");
+    expect(ungoverned[0]!.message).toContain("archive FEAT-2 first");
+  });
+
   it("E1 downgrades to spec-api.op-pending naming the in-flight feature", async () => {
     const issues = await coherenceOf({
       [`${FEATURE_REL}/specs/provider-svc/spec.md`]: specDelta("sharedOp"),
