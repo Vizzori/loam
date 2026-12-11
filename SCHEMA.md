@@ -2560,7 +2560,9 @@ because tests live with the code they gate. The output root is `<gherkinDir>/loa
 `gherkinDir` is an optional `loam.json` fact (default `features`, the cucumber convention; a
 non-string refuses the config like a malformed `docsDir`). The `loam/` subdirectory is loam's own
 derived space, and the ownership rule is absolute both ways: regenerating a scope rewrites that
-scope's files and deletes its orphans (reported), and loam never writes or deletes a byte outside
+scope's files and deletes its orphans (reported) — from a feature run, also an older copy of a
+requirement it writes, under another name and held by no feature in flight — and loam never
+writes or deletes a byte outside
 `loam/` — step definitions and hand-written features live outside it, untouched. An emission with
 nothing to emit creates nothing: an empty `loam/` would read as a whole suite gone missing.
 
@@ -2704,7 +2706,9 @@ find the in-flight file by the requirement it renders — its axis (`@architectu
 `Feature:` name — and not only under the file name the plan computes, which a loam upgrade, a move
 or rename by hand, or the `-2` collision counter can move. A living run keeps such a file under the name it has (`path`
 names it), writes nothing under the planned name, and deletes what sits there; a feature run
-refuses unless the planned name already holds its own file. An abandoned feature's tag names nothing active, so its files fall to
+refuses unless the planned name already holds its own file. A feature run also deletes a stamped
+file for a requirement it writes when that file sits under another name and no feature in flight
+holds it, as it replaces one under the same name. An abandoned feature's tag names nothing active, so its files fall to
 `gherkin.orphaned` and regeneration removes them. Mid-flight, a MODIFIED requirement's reworded
 living scenarios do report `gherkin.missing` — the suite tests the delta's words while the living
 spec still promises the old ones; that is true, and archiving the feature clears it.

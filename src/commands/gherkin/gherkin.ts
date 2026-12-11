@@ -19,7 +19,10 @@
  * and names the owner rather than reverting it. Either way the in-flight file
  * is found by the requirement it renders, not only under the name the plan
  * computes: a living run writes no second file beside it, and the refusal
- * names it under whatever name it has (./reconcile.ts says why).
+ * names it under whatever name it has. A feature run likewise deletes a file
+ * for a requirement it writes when that file sits under another name and no
+ * feature in flight holds it, which is what it replaces when the names agree
+ * (./reconcile.ts says why).
  *
  * It refuses to run anywhere but the service's own repo — vouch's discipline,
  * for vouch's reason: the output lands in the repo loam is standing in, and

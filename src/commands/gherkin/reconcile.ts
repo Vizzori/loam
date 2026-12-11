@@ -17,7 +17,7 @@
  * the conflict refusal find that file by the requirement it renders as well as
  * by its name, because the name does not stay put; {@link reconcile} says why.
  */
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { axisLabel, type PlannedFeature } from "../../core/gherkin/emit.js";
@@ -68,9 +68,10 @@ export interface EmissionRoot {
 
 /**
  * A file the run deletes, with the bytes its grading read: the commit compares
- * them before deleting. `beside` is set only in living mode, on a file under a
- * planned name whose requirement an in-flight file holds under another name.
- * It is that file's path, so the deletion can say why it happens.
+ * them before deleting. `beside` is set when the file goes because another
+ * file answers for its requirement, and it is that file's path, so the
+ * deletion can say why it happens. In living mode it is the in-flight file
+ * kept under another name. In feature mode it is the file this run writes.
  */
 export interface Orphan {
   path: string;
@@ -236,7 +237,7 @@ export async function reconcile(
   }
 
   // Orphans of THIS scope, inside loam/ and nowhere else. Feature mode owns
-  // only its own emissions: stamped files carrying this feature's tag whose
+  // its own emissions: stamped files carrying this feature's tag whose
   // file is no longer in the plan (a requirement renamed or dropped, or a
   // name the naming rule moved). Living mode owns the whole suite — any
   // .feature not in the plan goes — EXCEPT files tagged with a feature still
@@ -244,12 +245,55 @@ export async function reconcile(
   // `loam gherkin <FEAT>` is their regeneration. In living mode a name held
   // elsewhere is not in the plan, and the orphan under it names the kept
   // file it was standing beside.
+  //
+  // A feature run also deletes, for each requirement it writes, a stamped
+  // file for that requirement under another name that no feature in flight
+  // holds: a living emission, or the file of a feature that archived or was
+  // abandoned before its own run moved it. When the names agree, the run
+  // replaces that file. Under two names it used to leave it, and cucumber ran
+  // the requirement against both texts until the next living run deleted the
+  // stale one. This is `replaced` for a file that moved, so it deletes nothing
+  // the same-name case keeps, with one exception. Two living requirements
+  // that share a heading (`delta.living-duplicate-requirement`, which no
+  // delta applies to predictably) share a key too, so the second one's `-2`
+  // file goes as well, and the next living run writes it back. A file in
+  // flight is never one of these: it is a conflict, and the run refuses. A
+  // file under a name this run plans is rewritten by its own row, so it is
+  // never one either.
+  //
+  // "Under a name this run plans" has to mean the same FILE, not the same
+  // string. On a case-insensitive disk (Windows, macOS by default)
+  // `Authorize-a-payment.feature` IS the planned `authorize-a-payment.feature`,
+  // and so is a symlink an author keeps under an old name. Judged by string,
+  // a run replaced the planned file and then deleted it under its other
+  // spelling. A living run emptied the requirement's file that way at exit 0.
+  // A feature run, whose delete re-checks the bytes, refused with a
+  // `merge-failed` that blamed a file "appeared after planning", and every
+  // later run refused the same way while the link stayed. So a suite file
+  // that is the very file a replaced row rewrites is never an orphan.
+  const rewrites = new Map<string, string>();
+  const rewritten = new Set<string>();
+  for (const a of actions) {
+    if (a.action !== "written" && a.action !== "replaced") continue;
+    rewrites.set(requirementKey(axisLabel(a.axis), a.requirement.name), a.path);
+    const id = a.action === "replaced" ? fileIdentity(a.path) : null;
+    if (id !== null) rewritten.add(id);
+  }
   const planned = new Set(plan.map((f) => f.fileName).filter((n) => !heldElsewhere.has(n)));
   const orphans: Orphan[] = [];
   for (const f of suite) {
     if (planned.has(f.name)) continue;
+    const id = rewritten.size === 0 ? null : fileIdentity(f.path);
+    if (id !== null && rewritten.has(id)) continue;
     if (scope.mode === "feature") {
-      if (f.stamped !== null && f.stamped.tags.includes(scope.featureId)) orphans.push({ path: f.path, raw: f.raw });
+      if (f.stamped === null) continue;
+      if (f.stamped.tags.includes(scope.featureId)) {
+        orphans.push({ path: f.path, raw: f.raw });
+        continue;
+      }
+      if (f.stamped.featureName === null || f.stamped.tags.some((t) => activeIds.has(t))) continue;
+      const beside = rewrites.get(requirementKey(stampedAxis(f.stamped), f.stamped.featureName));
+      if (beside !== undefined) orphans.push({ path: f.path, raw: f.raw, beside });
     } else {
       if (f.stamped !== null && f.stamped.tags.some((t) => activeIds.has(t))) continue;
       const beside = heldElsewhere.get(f.name);
@@ -267,6 +311,22 @@ export async function reconcile(
     : [];
 
   return { orphans, actions, conflicts };
+}
+
+/**
+ * Which file a path is, as the filesystem counts files: device and inode,
+ * following a link. Null when the answer could not tell two files apart.
+ * Some filesystems report inode 0 for every file. A file with a second hard
+ * link is one inode under two names, and the commit's rename-over splits them
+ * apart, so the other name is a stale copy after all and must stay deletable.
+ */
+function fileIdentity(path: string): string | null {
+  try {
+    const s = statSync(path, { bigint: true });
+    return s.ino === 0n || s.nlink !== 1n ? null : `${s.dev}:${s.ino}`;
+  } catch {
+    return null;
+  }
 }
 
 /**

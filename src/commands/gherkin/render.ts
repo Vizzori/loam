@@ -113,9 +113,16 @@ export function render(actions: ActionRow[], ctx: RenderContext): void {
     }
   }
   for (const o of ctx.orphans) {
-    // A file under a planned name whose requirement stays in flight elsewhere
-    // is still in scope. It goes because the kept file answers for it.
-    const why = o.beside === undefined ? "no longer in this scope" : `the in-flight ${suiteName(o.beside)} answers for its requirement`;
+    // A file whose requirement another file answers for is still in scope:
+    // in a living run, the in-flight file kept under another name; in a
+    // feature run, the file it writes in place of a copy under an old name.
+    const by = o.beside === undefined ? null : suiteName(o.beside);
+    const why =
+      by === null
+        ? "no longer in this scope"
+        : ctx.featureId === null
+          ? `the in-flight ${by} answers for its requirement`
+          : `${by} replaces it for its requirement`;
     console.log(`  delete   ${suiteName(o.path)}  —  ${why}`);
   }
   const wrote = `${ctx.writes} file(s)`;

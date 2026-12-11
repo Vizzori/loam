@@ -30,7 +30,7 @@
 import { describe, expect, it, afterEach } from "vitest";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "yaml";
 import {
@@ -59,7 +59,8 @@ import {
 } from "./helpers/federated.js";
 import { slugOf } from "../src/core/gherkin/emit.js";
 import { parseStampedFeature } from "../src/core/gherkin/read.js";
-import { scenarioDigest } from "../src/core/gherkin/stamp.js";
+import { gherkinStampLine, scenarioDigest } from "../src/core/gherkin/stamp.js";
+import { LOAM_VERSION } from "../src/core/envelope/version.js";
 import { parseRequirements } from "../src/core/document/parse.js";
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -687,6 +688,65 @@ describe("gherkin and an in-flight file under a name the plan no longer computes
     ]);
   });
 
+  it("a file a feature archived under the old name is replaced by the next feature's, not run beside it", async () => {
+    const p = await bound(twoFeatures(UA));
+    await oldNamed(p);
+    const archived = await runLoam(p.workDir, "archive", "FEAT-2");
+    expect(archived.code, archived.out).toBe(0);
+
+    const dry = await runLoam(p.workDir, "gherkin", "FEAT-3", "--dry-run");
+    expect(dry.out).toContain("delete   міи-платіж.feature  —  мій-платіж.feature replaces it for its requirement");
+    const res = await runLoam(p.workDir, "gherkin", "FEAT-3", "--json");
+    expect(res.code, res.out).toBe(0);
+    const payload = JSON.parse(res.stdout);
+    expect(payload.files).toEqual([expect.objectContaining({ path: UA_NEW, action: "written" })]);
+    expect(payload.deleted).toEqual([UA_OLD]);
+    expect(existsSync(join(p.workDir, UA_OLD))).toBe(false);
+    expect(await readFile(join(p.workDir, UA_NEW), "utf8")).toContain("@FEAT-3");
+  });
+
+  it("a living file under the old name is replaced by the feature's own, and another axis's file stays", async () => {
+    const p = await bound(twoFeatures(UA));
+    // What a living run of the loam before the naming fix left behind.
+    expect((await runLoam(p.workDir, "gherkin")).code).toBe(0);
+    await rename(join(p.workDir, UA_NEW), join(p.workDir, UA_OLD));
+    // Same name, other axis: another requirement, which the feature does not write.
+    const arch = "features/loam/arch--міи-платіж.feature";
+    const archText = `${gherkinStampLine(LOAM_VERSION)}\n@architecture\nFeature: ${UA}\n`;
+    await writeFile(join(p.workDir, arch), archText, "utf8");
+
+    const res = await runLoam(p.workDir, "gherkin", "FEAT-2", "--json");
+    expect(res.code, res.out).toBe(0);
+    const payload = JSON.parse(res.stdout);
+    expect(payload.files).toEqual([expect.objectContaining({ path: UA_NEW, action: "written" })]);
+    expect(payload.deleted).toEqual([UA_OLD]);
+    expect(await readFile(join(p.workDir, arch), "utf8")).toBe(archText);
+  });
+
+  it("a file under another spelling of the planned name is not deleted as a second copy of itself", async () => {
+    // On a case-insensitive disk (this one, macOS) the capitalised name IS the
+    // planned file: judged by string, a living run replaced it and then deleted
+    // it, and a feature run refused with `merge-failed`. On a case-sensitive
+    // disk it is a second file, and the old copy goes. Either way one file is left.
+    const p = await bound(twoFeatures());
+    const loamDir = join(p.workDir, "features", "loam");
+    const variant = join(loamDir, "Authorize-a-payment.feature");
+    const onDisk = async (): Promise<string[]> => (await readdir(loamDir)).filter((n) => n.endsWith(".feature"));
+    expect((await runLoam(p.workDir, "gherkin")).code).toBe(0);
+    await rename(join(p.workDir, FILE), variant);
+
+    const living = await runLoam(p.workDir, "gherkin", "--json");
+    expect(living.code, living.out).toBe(0);
+    expect(await onDisk()).toHaveLength(1);
+
+    await rename(join(loamDir, (await onDisk())[0]!), variant);
+    const feature = await runLoam(p.workDir, "gherkin", "FEAT-2", "--json");
+    expect(feature.code, feature.out).toBe(0);
+    const left = await onDisk();
+    expect(left).toHaveLength(1);
+    expect(await readFile(join(loamDir, left[0]!), "utf8")).toContain("@FEAT-2");
+  });
+
   it("two in-flight files for one requirement: the one under the planned name regenerates, the other refuses", async () => {
     const p = await bound(twoFeatures(UA));
     // The state the old guard let in: FEAT-2's file under the old name and
@@ -720,8 +780,16 @@ describe("gherkin and an in-flight file under a name the plan no longer computes
       "features/FEAT-4-capture/intent.md": `---\nfeature: FEAT-4\nstatus: proposed\n---\n\n# Capture\n\nRecord every capture.\n`,
       "features/FEAT-4-capture/specs/payment-service/spec.md": `# payment-service — delta\n\n## MODIFIED Requirements\n\n${requirement("Capture: a payment", "the capture is recorded once")}`,
     });
-    expect((await runLoam(p.workDir, "gherkin", "FEAT-4")).code).toBe(0);
     const held = "features/loam/capture-a-payment.feature";
+    const living2 = "features/loam/capture-a-payment-2.feature";
+    expect((await runLoam(p.workDir, "gherkin")).code).toBe(0);
+    expect(existsSync(join(p.workDir, living2))).toBe(true);
+    // FEAT-4 replaces the file under its own name, and the living copy of
+    // its requirement under the `-2` name goes with it rather than run beside it.
+    const feature = await runLoam(p.workDir, "gherkin", "FEAT-4", "--json");
+    expect(feature.code, feature.out).toBe(0);
+    expect(JSON.parse(feature.stdout).files).toEqual([expect.objectContaining({ path: held, action: "replaced" })]);
+    expect(JSON.parse(feature.stdout).deleted).toEqual([living2]);
     expect(parseStampedFeature(await readFile(join(p.workDir, held), "utf8"))!.featureName).toBe("Capture: a payment");
 
     const res = await runLoam(p.workDir, "gherkin", "--json");
