@@ -218,6 +218,16 @@ the `landscape` target, where the run used to grade nothing.
   `(intent.empty · gates archive)`: a script reading the text report should match the code inside
   the parenthesis, or read `--json`.
 
+### Fixed — `loam archive`'s refusal says which of its warnings gate it
+
+- A refusal printed every warning, gating or advisory, as `⚠ <message>` and every error as
+  `✗ <message>`, with no code, though the header counted gating issues and advisory warnings
+  apart. Each warning line now ends `(<code> · gates archive)` or `(<code> · advisory, never
+  blocks)`, and an error line ends `(<code>)`. An archive that goes ahead marks its `--approve`
+  listing of gating issues the same way and ends each line of its `⚠ <n> warning(s)
+  (non-blocking)` listing `(<code>)`. Rendering only: `--json`, the refusal code and the exit
+  code are unchanged.
+
 ## [0.2.0-alpha.22] - 2026-12-09
 
 Everything on `main` since `0.2.0-alpha.21`: three gaps in the acceptance chain that let a check
