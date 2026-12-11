@@ -7,7 +7,8 @@
  * parser records the heading LINE of each requirement and this module edits
  * exactly there, leaving every other byte as found.
  */
-import { REALIZES_LINE_RE, type Requirement } from "../../core/document/spec.js";
+import { type Requirement } from "../../core/document/spec.js";
+import { REALIZES_LINE_RE } from "../../core/document/grammar/lines.js";
 
 export interface LineEdit {
   /** 0-based line index, as `parseRequirements` counts lines. */

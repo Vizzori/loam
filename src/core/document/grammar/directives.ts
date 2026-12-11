@@ -19,15 +19,15 @@ import {
   REALIZES_LINE_RE,
   REQUIREMENT_ID_LINE_RE,
   SCHEMAS_LINE_RE,
-  type Requirement,
-} from "../spec.js";
+} from "./lines.js";
+import type { Requirement } from "../spec.js";
 
 /**
  * Every body-line directive the requirement grammar recognises, as the patterns
  * that recognise them.
  *
- * The REGEXES are the recognition half and they are not a copy: three are the
- * exported constants `core/document/spec.ts` owns, and the rest are the same
+ * The REGEXES are the recognition half and they are not a copy: five are the
+ * exported constants `./lines.ts` owns, and the rest are the same
  * literals `core/document/parse.ts` matches with. Recognition therefore cannot
  * drift into calling a real directive unknown.
  *

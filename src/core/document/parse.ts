@@ -13,10 +13,10 @@
 import { readFile } from "node:fs/promises";
 import { decodeDocument } from "../kernel/document-bytes.js";
 import { fenceTracker } from "../kernel/fences.js";
+import { KIND_RE, type DeltaKind, type Requirement, type Scenario } from "./spec.js";
 import {
-  BASED_ON_LINE_RE, CAPABILITY_LINE_RE, KIND_RE, REALIZES_LINE_RE, REQUIREMENT_ID_LINE_RE, SCHEMAS_LINE_RE,
-  type DeltaKind, type Requirement, type Scenario,
-} from "./spec.js";
+  BASED_ON_LINE_RE, CAPABILITY_LINE_RE, REALIZES_LINE_RE, REQUIREMENT_ID_LINE_RE, SCHEMAS_LINE_RE,
+} from "./grammar/lines.js";
 
 const REQ_RE = /^###\s+Requirement:\s*(.+?)\s*$/;
 const SCN_RE = /^####\s+Scenario:\s*(.+?)\s*$/;
