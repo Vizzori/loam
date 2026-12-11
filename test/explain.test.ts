@@ -638,6 +638,16 @@ describe("the CLI, in a directory with nothing to read", () => {
     expect(res.out).toContain("what to do:");
   });
 
+  it("says an opt-in axis is silent until its vocabulary file exists — `obligation.unknown` without obligations.yaml", async () => {
+    // A walk tagged edges `#obl-…` on a fleet with no architecture/obligations.yaml
+    // and read "reported" here; nothing was, because the file is the opt-in.
+    const dir = await unwiredDir();
+    const res = await runLoam(dir, "explain", "obligation.unknown", "--json");
+    expect(res.code, res.out).toBe(0);
+    const meaning: string = JSON.parse(res.stdout).entries[0].meaning;
+    expect(meaning).toContain("architecture/obligations.yaml does not exist");
+  });
+
   it("explains a code graded in two tables with both contexts", async () => {
     const dir = await unwiredDir();
     const res = await runLoam(dir, "explain", "spec.merge-conflict", "--json");

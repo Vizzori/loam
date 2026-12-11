@@ -348,6 +348,12 @@ the `landscape` target, where the run used to grade nothing.
   refusal ends with the same sentence, and `loam explain delta.merge-refused` says the same. Prose
   only.
 
+### Fixed — `loam explain obligation.unknown` says the axis is silent without `architecture/obligations.yaml`
+
+- The row said a `#obl-` tag the vocabulary does not declare is reported. With no
+  `architecture/obligations.yaml` at all nothing is: the file is the axis's opt-in, and a walk tagged
+  edges on such a fleet expecting a finding. The row now says so. Explain and agent-page prose only.
+
 ## [0.2.0-alpha.22] - 2026-12-09
 
 Everything on `main` since `0.2.0-alpha.21`: three gaps in the acceptance chain that let a check
