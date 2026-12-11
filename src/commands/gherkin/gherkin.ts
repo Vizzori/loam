@@ -167,14 +167,31 @@ export function registerGherkin(program: Command): void {
       // a destructive one — an empty plan makes every existing .feature under
       // loam/ an orphan, and a living run DELETES its orphans. The whole
       // generated suite would go because a docs file was written by PowerShell.
+      //
+      // A feature run reads the living specs too, without emitting them: its
+      // files are named as the living run names the requirements they change
+      // (`planEmission`'s `living`), so it never takes another requirement's
+      // file name. A service with no living spec yet numbers its delta alone.
       const byAxis: Array<{ axis: SpecAxis; reqs: Requirement[] }> = [];
+      const living: Array<{ axis: SpecAxis; reqs: Requirement[] }> = [];
       const readSpec = async (path: string): Promise<Requirement[]> =>
         parseRequirements(decodeDocument(await readFile(path), path));
       try {
+        // The guard above proved `service` IS `config.service`; only the
+        // latter carries the load-time parse, so it is the pathable spelling.
+        const livingPaths = await locateServicePaths(config.docsDir, config.service);
+        if (feature === null && !existsSync(livingPaths.spec)) {
+          return fail(
+            json,
+            "unknown-target",
+            `No living spec at ${livingPaths.spec}. Run \`loam adopt\` for '${service}' first.`,
+          );
+        }
+        for (const axis of SPEC_AXES) {
+          const path = livingPaths[axis.key];
+          living.push({ axis, reqs: existsSync(path) ? (await readSpec(path)).filter((r) => r.kind !== "REMOVED") : [] });
+        }
         if (feature !== null) {
-          // `config.service`, not `service`: the guard above proved they are
-          // the same id, and only the config's copy carries the load-time
-          // parse, so it is the pathable spelling — same as the else arm.
           const paths = featureSpecPaths(feature.dir, config.service);
           for (const axis of SPEC_AXES) {
             const path = paths[axis.key];
@@ -184,21 +201,7 @@ export function registerGherkin(program: Command): void {
             byAxis.push({ axis, reqs });
           }
         } else {
-          // The guard above proved `service` IS `config.service`; only the
-          // latter carries the load-time parse, so it is the pathable spelling.
-          const paths = await locateServicePaths(config.docsDir, config.service);
-          if (!existsSync(paths.spec)) {
-            return fail(
-              json,
-              "unknown-target",
-              `No living spec at ${paths.spec}. Run \`loam adopt\` for '${service}' first.`,
-            );
-          }
-          for (const axis of SPEC_AXES) {
-            const path = paths[axis.key];
-            const reqs = existsSync(path) ? (await readSpec(path)).filter((r) => r.kind !== "REMOVED") : [];
-            byAxis.push({ axis, reqs });
-          }
+          byAxis.push(...living);
         }
       } catch (err) {
         if (!(err instanceof NotUtf8DocumentError)) throw err;
@@ -209,8 +212,8 @@ export function registerGherkin(program: Command): void {
       // it is the same string `loam verify` files the matching claims under.
       const plan = planEmission(byAxis, {
         service,
-        featureTag: scope.mode === "feature" ? scope.featureId : undefined,
         version: LOAM_VERSION,
+        ...(scope.mode === "feature" ? { featureTag: scope.featureId, living } : {}),
       });
 
       // `Set<string>`, not the ids' own brand — core/gherkin/stale.ts's reason:
@@ -231,8 +234,9 @@ export function registerGherkin(program: Command): void {
         const detail = conflicts
           .map((c) => `${rel(c.path)} is @${c.owners.join(" @")} (requirement '${c.requirement.name}')`)
           .join("; ");
-        // Two requirements can be refused on ONE file (a `-2` numbered
-        // differently in two scopes), so the count is of distinct files.
+        // Two requirements can be refused on ONE file: one at its planned
+        // name, and the one the file renders, when an upgrade or a rename by
+        // hand left it under the first one's name. So the count is of files.
         const files = new Set(conflicts.map((c) => c.path)).size;
         const message =
           `Cannot emit gherkin for ${scope.featureId}: ${files} file(s) belong to another feature still in flight — ${detail}. ` +

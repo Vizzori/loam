@@ -113,6 +113,9 @@ type Rendered = Pick<PlannedFeature, "content" | "digests" | "stepless" | "malfo
  * slug can ever begin `arch--`. Two requirements slugging identically are
  * disambiguated in document order: the first keeps the bare slug, later ones
  * take `-2`, `-3`, … (counting up past any name that already owns the suffix).
+ * `opts.living` makes a feature scope number like the living one (`fileNames`).
+ * Without it a feature scope numbers its delta alone, which only a caller that
+ * reads `content` and never `fileName` may use.
  *
  * Tags ride the `Feature:` line and are inherited by every scenario in the
  * file: `@<FEAT>` in feature mode (living emissions carry no feature tag),
@@ -124,16 +127,12 @@ type Rendered = Pick<PlannedFeature, "content" | "digests" | "stepless" | "malfo
  */
 export function planEmission(
   byAxis: ByAxis,
-  opts: { service: string; featureTag?: string; version: string },
+  opts: { service: string; featureTag?: string; version: string; living?: ByAxis },
 ): PlannedFeature[] {
-  const used = new Set<string>();
   const out: PlannedFeature[] = [];
   for (const { axis, reqs } of byAxis) {
-    for (const r of reqs) {
-      const base = (axis.key === "archSpec" ? "arch--" : "") + slugOf(r.name);
-      let fileName = `${base}.feature`;
-      for (let n = 2; used.has(fileName); n += 1) fileName = `${base}-${n}.feature`;
-      used.add(fileName);
+    const living = opts.living?.find((l) => l.axis.key === axis.key)?.reqs;
+    for (const { requirement: r, fileName } of fileNames(axis, reqs, living)) {
       const tags = [
         ...(opts.featureTag === undefined ? [] : [`@${opts.featureTag}`]),
         ...(axis.key === "archSpec" ? ["@architecture"] : []),
@@ -143,6 +142,62 @@ export function planEmission(
     }
   }
   return out;
+}
+
+/**
+ * One axis's file names, paired with the requirements they are for, in
+ * `reqs` order. The axis prefix keeps the two axes apart, so each axis
+ * numbers on its own.
+ *
+ * Without `living` this is the scope numbering itself, which is the living
+ * run's. A feature scope cannot number only its own delta. The `-2` counter
+ * depends on which names come first, so "Authorize a payment!" took the bare
+ * `authorize-a-payment.feature` in a feature that changes only it. In the
+ * living suite that file belongs to "Authorize a payment", and the feature
+ * run overwrote it. So a feature scope numbers every living requirement first
+ * and gives each of its own the name of the living requirement it selects.
+ * Selection follows the merge (`../document/apply.ts`, which points back
+ * here): the `Requirement-ID` when the delta gives one, the exact heading
+ * otherwise, the first match either way. That holds for ADDED as well, which
+ * the merge lets replace an existing requirement. A requirement that selects
+ * nothing numbers on past every living name. That is where the merge appends
+ * it, and it is never the name of another requirement's living file.
+ *
+ * Nothing refuses a delta that selects one requirement twice. Each entry
+ * still gets a file of its own, so the run never writes one file twice. The
+ * living name goes to the LAST entry, whose words the merge keeps in that
+ * requirement's place, and the earlier ones number past every living name.
+ *
+ * The numbering is the living one as it stands while the feature is in
+ * flight. A later archive that removes or renames a requirement can move a
+ * name, and the next living run then renames the file.
+ */
+function fileNames(
+  axis: SpecAxis,
+  reqs: Requirement[],
+  living: Requirement[] | undefined,
+): Array<{ requirement: Requirement; fileName: string }> {
+  const prefix = axis.key === "archSpec" ? "arch--" : "";
+  const used = new Set<string>();
+  const next = (name: string): string => {
+    const base = prefix + slugOf(name);
+    let fileName = `${base}.feature`;
+    for (let n = 2; used.has(fileName); n += 1) fileName = `${base}-${n}.feature`;
+    used.add(fileName);
+    return fileName;
+  };
+  if (living === undefined) return reqs.map((r) => ({ requirement: r, fileName: next(r.name) }));
+  const slots = living.map((l) => ({ living: l, fileName: next(l.name) }));
+  const picks = reqs.map((r) => ({
+    requirement: r,
+    slot: slots.find((s) => (r.id === undefined ? s.living.name === r.name : s.living.id === r.id)),
+  }));
+  const last = new Map<(typeof slots)[number], (typeof picks)[number]>();
+  for (const p of picks) if (p.slot !== undefined) last.set(p.slot, p);
+  return picks.map((p) => ({
+    requirement: p.requirement,
+    fileName: p.slot !== undefined && last.get(p.slot) === p ? p.slot.fileName : next(p.requirement.name),
+  }));
 }
 
 /**
