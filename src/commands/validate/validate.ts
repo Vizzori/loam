@@ -216,7 +216,8 @@ export function registerValidate(program: Command): void {
           const land = existsSync(lp) ? await readLandscape(() => fleet.architecture(docsDir)) : null;
           // The fleet-level cross-check first: it frames everything below it, and a
           // service nobody drew is worth knowing before its own findings scroll past.
-          // Under `--base` it is a target only when `architecture/` changed — the
+          // Under `--base` it is a target only when a document it grades changed —
+          // `architecture/`, the capability tree, the glossary or AGENTS.md; the
           // landscape owns no service directory, so that is its whole footprint —
           // and even then not whole: `scope.ts` drops what grades a file the
           // branch left alone and adds the call edges it wrote.

@@ -39,7 +39,9 @@ import { repoPath, type ErrorCode } from "../../envelope/json.js";
 import { resolveBase } from "../base-git.js";
 import { edgesSince } from "./edges.js";
 import type { DocsDir } from "../../kernel/ids/dirs.js";
+import { capabilityDocsDir, glossaryDir } from "../../repo/authored/paths.js";
 import type { FeatureEntry, ServiceEntry } from "../../repo/entries.js";
+import { agentsPath } from "../../repo/paths.js";
 
 /** Everything the narrowing needs: where to ask, what to ask about, and what there is to narrow. */
 export interface ScopeRequest {
@@ -58,7 +60,12 @@ export interface ValidateScope {
   ref: string;
   /** The 40-hex commit `ref` resolved to — what a rerun would have to pass to reproduce this scope. */
   commit: string;
-  /** Did `architecture/` change? The landscape target is the fleet's own subject and has no directory of its own. */
+  /**
+   * Is the landscape target in scope? It is the fleet's own subject and has no
+   * directory of its own, so this is "did a document it grades change":
+   * anything under `architecture/`, the living capability tree, the glossary
+   * or AGENTS.md (`fleetDocumentRoots`).
+   */
   landscape: boolean;
   /**
    * Every docs-relative path that differs from the base, untracked files
@@ -162,7 +169,30 @@ export function touched(scope: ValidateScope, rel: string): boolean {
 }
 
 /** The fleet's own documents — the landscape target's subject, which owns no service directory. */
-const ARCHITECTURE_DIR = "architecture";
+export const ARCHITECTURE_DIR = "architecture";
+
+/**
+ * Every docs-relative root whose change puts the landscape target in scope:
+ * `architecture/`, and the documents outside it that only the landscape
+ * target grades — the living capability tree and the glossary (their links,
+ * their grammar, who cites them) and AGENTS.md's stamp.
+ *
+ * `architecture/` used to be the whole list. A branch that broke a capability
+ * spec or a glossary page and touched nothing else then printed "nothing was
+ * graded" and exited 0 under `--strict`, while the unscoped `validate --all`
+ * over the same tree exited 1 — the documented CI recipe let an error through.
+ * Which of the landscape's findings such a branch owes is
+ * `commands/validate/scope.ts`'s question; this one only decides that it owes
+ * some.
+ */
+function fleetDocumentRoots(docsDir: DocsDir): string[] {
+  return [
+    ARCHITECTURE_DIR,
+    repoPath(docsDir, capabilityDocsDir(docsDir)),
+    repoPath(docsDir, glossaryDir(docsDir)),
+    repoPath(docsDir, agentsPath(docsDir)),
+  ];
+}
 
 /**
  * Narrow a `--all` run to what changed since `ref`.
@@ -213,16 +243,18 @@ export async function scopeSince(request: ScopeRequest): Promise<ScopeOutcome> {
   }
 
   const dirOf = (abs: string): string => repoPath(docsDir, abs);
-  // `architecture/` is the landscape target's whole directory: the fleet map,
+  // `architecture/` is the landscape target's own directory: the fleet map,
   // the permission/capability/obligation vocabularies and the fleet ADRs all
   // live there, and every one of them is graded by the landscape target
-  // rather than by any service.
+  // rather than by any service. It is not the target's whole footprint —
+  // `fleetDocumentRoots` is.
   const architecture = changed.filter((path) => inside(path, ARCHITECTURE_DIR));
+  const roots = fleetDocumentRoots(docsDir);
   return {
     kind: "scope",
     ref,
     commit: base.commit,
-    landscape: architecture.length > 0,
+    landscape: changed.some((path) => roots.some((root) => inside(path, root))),
     changed,
     edges: await edgesSince(
       { docsDir, commit: base.commit, prefix: base.prefix },

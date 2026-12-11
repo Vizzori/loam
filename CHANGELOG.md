@@ -10,14 +10,15 @@ case for a change — the alternative that was rejected, the defect it came from
 generalises — lives where it is maintained: [SCHEMA.md](SCHEMA.md) for the rule,
 [ROADMAP.md](ROADMAP.md) for the priority and its exit criteria, and the commit that landed it._
 
-Two changes since `0.2.0-alpha.22`: standalone JSON Schema documents become contracts beside
+Three changes since `0.2.0-alpha.22`: standalone JSON Schema documents become contracts beside
 OpenAPI and AsyncAPI (the first section below, which states its own codes and what moves on
-upgrade), and six defects found while authoring a real docs repo across two features in flight are
-fixed (the sections after it).
+upgrade), six defects found while authoring a real docs repo across two features in flight are
+fixed (the six sections after it), and traps a team fell into walking one feature through loam are
+fixed (the sections after those).
 
 The six fixes added one stable code, `delta.element-pending`, and renamed or retired none. They
 added one payload value, an `element` reason in `loam dependencies --json`'s `edges[].reasons`,
-and no flag or command.
+and no flag or command. The walk fixes added no code, flag, command or payload key.
 
 Exit codes and one refusal code move after upgrading. `loam validate --feature` and `--all` exit 0
 (`valid: true`) on a feature that only waits for another feature in flight to add an element it
@@ -28,7 +29,10 @@ does not move that. It used to answer `merge-failed`, or archive at exit 0 when 
 used the element. Both `validate` forms exit 1 on a feature whose routed service model would not
 parse, which they used to pass. Under `--strict` the exit code can move either way: a
 `c4.op-ungoverned` warning disappears where another feature in flight governs the operation, and a
-`delta.element-pending` warning can appear.
+`delta.element-pending` warning can appear. `loam validate --all --base <ref>` exits 1 on a branch
+that changed only `capabilities/`, `glossary/` or `AGENTS.md` when the landscape carries an error,
+including one the branch did not write, where it graded nothing and exited 0; under `--strict` it
+also exits 1 on that vocabulary's warnings, including ones already at the base.
 
 ### Added — standalone JSON Schema documents as contracts: `schemas/<name>.schema.json`
 
@@ -163,6 +167,35 @@ added, and nothing was renamed or retired.
   message names the three places no requirement governs it (the provider's living spec, this
   feature's delta, a feature in flight) and the provider's requirement as the place to add
   `Operations:`.
+
+### Fixed — `validate --all --base` grades a branch that changed only `capabilities/`, `glossary/` or `AGENTS.md`
+
+No code, flag, path or payload key was added, changed or retired; the unscoped `validate --all` is
+unchanged. On such a branch `scope.landscape` in `--json` is now `true` and `targets` carries the
+`landscape` target, where the run used to grade nothing.
+
+- **A branch that changed only the capability tree, the glossary or `AGENTS.md` puts the landscape
+  in scope.** The landscape target grades all three as well as `architecture/`, but only an
+  `architecture/` path put it in a `--base` run's scope. A branch that broke a capability spec
+  (`capability.requirement-service-scoped`) or a glossary page (`link.unresolved`) and touched
+  nothing else printed "nothing was graded" and exited 0, under `--strict` too, while
+  `validate --all` over the same tree exited 1. It now exits 1 with `valid: false`.
+- **Such a branch also exits 1 on a landscape error it did not write.** Every landscape error
+  outside the fleet vocabularies is reported, wherever it is: a broken link in an `architecture/`
+  ADR that was already there at the base turns a one-line glossary edit red, without `--strict`.
+  An error in a vocabulary the branch did not change is still left out — a glossary edit does not
+  report a `capability.requirement-service-scoped` already there.
+- **Under `--strict`, such a branch fails on every warning of the vocabulary it changed, including
+  ones already there at the base** — the rule a branch editing `architecture/permissions.yaml` or
+  `architecture/capabilities.yaml` already followed. Editing any page under `glossary/` fails on
+  each `glossary.unlinked` in the glossary, so a new term nothing cites yet is red. Editing anything
+  under `capabilities/` fails on each `capability.unrealized`, `capability.requirement-unrealized`
+  and `capability.doc-missing` in the fleet, so a capability requirement written ahead of the
+  services that will realize it is red the day it is written; on the example fleet every
+  `capabilities/` edit is. Editing `AGENTS.md` fails on `agents.stale` while its stamp trails the
+  binary or it has none, and on `docs.binary-behind` while it leads. The map's own warnings
+  (`obligation.uncovered`, say) still ride only a branch that changed `architecture/`, so a
+  glossary edit stays green under `--strict` while every term in the glossary is cited.
 
 ## [0.2.0-alpha.22] - 2026-12-09
 

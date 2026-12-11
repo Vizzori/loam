@@ -113,7 +113,9 @@ field and a new optional one are the same warning to it. That half is oasdiff's,
 `asyncapi diff`'s for event contracts. A caller drawn on the map with no operation on its edge is
 listed as one nobody could check, never counted as no caller. `validate --base` grades the
 boundaries this branch changed, at full strictness, and says out loud how much of the system that
-was — a run with nothing in scope prints that it graded nothing rather than the word valid.
+was — a run with nothing in scope prints that it graded nothing rather than the word valid. A
+service or feature directory is one boundary; the fleet's own documents — `architecture/`,
+`capabilities/`, `glossary/` and `AGENTS.md` — are another, graded on the landscape target.
 Unscoped, neither setting is usable on a partly-documented system: `loam validate --all` is green
 over boundaries nobody has written yet, because warnings do not gate, and `--strict` over all of
 them is red from the first minute of adoption until the last one is done.
