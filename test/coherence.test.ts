@@ -383,8 +383,10 @@ describe("E2 C4→API: every tagged edge's op must be defined by the TARGET serv
     // spec delta governs createSplit under payment-split-service, but the edge now
     // targets payment-service. `c4.op-ungoverned` joins per service, so it fires
     // here — an operationId governed in one contract says nothing about another's.
-    expect(issues).toHaveLength(2);
-    expect(warns(issues).map((i) => i.code)).toEqual(["c4.op-ungoverned"]);
+    // `api.op-unconsumed` joins per service the same way: the edge onto
+    // payment-service does not consume the createSplit payment-split-service adds.
+    expect(issues).toHaveLength(3);
+    expect(warns(issues).map((i) => i.code)).toEqual(["c4.op-ungoverned", "api.op-unconsumed"]);
     const errs = errors(issues);
     expect(errs).toHaveLength(1);
     expect(errs[0]!.code).toBe("c4-api.op-undefined");
@@ -763,6 +765,26 @@ describe("W2 API→C4: feature-added operations should be consumed by a tagged e
     files[`${FEATURE_REL}/specs/payment-service/openapi.yaml`] = pinOpenapi(LIVING_OPENAPI, LIVING_OPENAPI);
     const issues = await coherenceOf(files);
     expect(issues).toEqual([]);
+  });
+
+  it("an edge onto one service does not consume the same operationId another service's contract adds", async () => {
+    // An operationId is unique only inside one contract. A walk added
+    // chargeSavedCard to both payment-service and checkout-web; the one edge
+    // called payment-service, and the name-only join let the phantom
+    // checkout-web operation validate clean.
+    const files = coherentFixture();
+    const phantom = `  /splits:
+    post:
+      operationId: createSplit
+      responses:
+        "200":
+          description: ok
+`;
+    files[`${FEATURE_REL}/specs/payment-service/openapi.yaml`] = pinOpenapi(LIVING_OPENAPI + phantom, LIVING_OPENAPI);
+    const unconsumed = (await coherenceOf(files)).filter((i) => i.code === "api.op-unconsumed");
+    expect(unconsumed).toHaveLength(1);
+    expect(unconsumed[0]!.message).toContain("createSplit");
+    expect(unconsumed[0]!.message).toContain("payment-service");
   });
 });
 

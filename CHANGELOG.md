@@ -32,7 +32,9 @@ parse, which they used to pass. Under `--strict` the exit code can move either w
 `delta.element-pending` warning can appear. `loam validate --all --base <ref>` exits 1 on a branch
 that changed only `capabilities/`, `glossary/` or `AGENTS.md` when the landscape carries an error,
 including one the branch did not write, where it graded nothing and exited 0; under `--strict` it
-also exits 1 on that vocabulary's warnings, including ones already at the base.
+also exits 1 on that vocabulary's warnings, including ones already at the base. Under `--strict`, `validate` can also exit 1 on an
+`api.op-unconsumed` warning that an edge calling the same operationId on another service used to
+silence.
 
 ### Added — standalone JSON Schema documents as contracts: `schemas/<name>.schema.json`
 
@@ -253,6 +255,17 @@ the `landscape` target, where the run used to grade nothing.
   missing at the working-directory reading and exists at the repo-root one, the refusal now names
   both bases and the spelling to pass. Prose only: `answers-unreadable` and the exit code are
   unchanged, and `--record` still resolves against the working directory.
+
+### Fixed — `api.op-unconsumed` joins per service
+
+- An operation a feature adds to one service's contract counted as consumed when any edge named
+  the same operationId, whatever service the edge called — so an operation added to the wrong
+  service by mistake validated clean beside the edge that meant the right one. An edge now consumes
+  only an operation of the service it targets, the join `c4.op-ungoverned` already makes, and an
+  operationId a feature adds to two contracts is one warning per contract, not one in all. The
+  message names the service: "operation '<op>' is added to <svc>'s contract, but no architecture
+  edge consumes it there". The code and its severity (an advisory warning that never gates
+  `loam archive`) are unchanged; under `--strict` `validate` can exit 1 where it exited 0.
 
 ## [0.2.0-alpha.22] - 2026-12-09
 
