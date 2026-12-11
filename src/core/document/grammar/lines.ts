@@ -6,8 +6,9 @@
  * Split out of `../spec.ts` when that file passed its line limit. Each pattern
  * is read by more than one module — `../parse.ts` consumes the captures,
  * `./directives.ts` grades the keys that nearly match, `../spec.ts` writes the
- * identity lines back out, and the writers in `commands/` test presence before
- * appending — and one spelling here is what keeps them agreeing.
+ * identity lines back out, and the writers in `commands/` find the line before
+ * they append one (migrate-openspec) or rewrite it in place (rebase) — and one
+ * spelling here is what keeps them agreeing.
  */
 export const REQUIREMENT_ID_LINE_RE = /^\s*Requirement-ID:\s*(.*?)\s*$/i;
 export const BASED_ON_LINE_RE = /^\s*Based-On:\s*(.*?)\s*$/i;
