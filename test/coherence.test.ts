@@ -395,6 +395,32 @@ describe("E2 C4→API: every tagged edge's op must be defined by the TARGET serv
     expect(errs[0]!.message).toContain("contract");
   });
 
+  it("an undefined call names the file that adds the operation, and what a new specs/<target>/ owes", async () => {
+    // A FEAT-130 walk read "payment-service's OpenAPI does not define it" and
+    // could not tell where the operation goes, nor that creating the folder
+    // makes the target a service the feature touches.
+    const files = coherentFixture();
+    files[`${FEATURE_REL}/delta.likec4`] = delta(`  paymentService = softwareSystem 'payment-service'
+  paymentSplitService = softwareSystem 'payment-split-service' {
+    #FEAT-1
+  }
+  paymentSplitService -> paymentService 'Calls createSplit' {
+    #FEAT-1
+    metadata { op 'createSplit' }
+  }`);
+    const message = errors(await coherenceOf(files)).find((i) => i.code === "c4-api.op-undefined")?.message ?? "";
+    expect(message).toContain(`add it to ${FEATURE_REL}/specs/payment-service/openapi.yaml`);
+    expect(message).toContain("or correct the edge's op");
+    expect(message).toContain(`${FEATURE_REL}/specs/payment-service/spec.md`);
+  });
+
+  it("an undefined governed operation names the file, and that Operations: names the service's own operations", async () => {
+    const issues = await coherenceOf({ [`${FEATURE_REL}/specs/provider-svc/spec.md`]: specDelta("sharedOp") });
+    const message = errors(issues).find((i) => i.code === "spec-api.op-undefined")?.message ?? "";
+    expect(message).toContain(`add it to ${FEATURE_REL}/specs/provider-svc/openapi.yaml`);
+    expect(message).toContain("names provider-svc's OWN operations");
+  });
+
   it("target lookup is keyed by element TITLE: specs under the element id do not satisfy the contract", async () => {
     // Service directories are named by service name == element title (SCHEMA.md layout);
     // an openapi under the element's model id must not count.

@@ -26,6 +26,7 @@ import { authoringIssues } from "./authoring/scaffold.js";
 import { droppedHealthCoverage } from "./covers/health.js";
 import { mergeRefusalIssues } from "./specification/unmerged.js";
 import { unreadableTopologyIssues } from "./topology/read.js";
+import { undefinedCallRemedy, undefinedGovernedRemedy } from "./calls/remedy.js";
 import { glossaryDeltaIssues } from "../glossary/delta.js";
 import { featureFlows, flowDeltaIssues, USECASE_SUBDIR } from "../usecases/delta/flows.js";
 import { deploymentDeltaIssues, featureDeployments } from "../deployment/delta.js";
@@ -224,8 +225,7 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
   for (const [svc, ops] of reqOps) {
     // The union below reads the feature's own contract; unreadable means the
     // op may well be defined in the file nobody could open, and `op-undefined`
-    // would point the author at the requirement when the truth is the YAML.
-    // `openapi.invalid` (declared.ts) already gates; one breach, one finding.
+    // would point the author at the requirement when the truth is the YAML. `openapi.invalid` (declared.ts) already gates; one breach, one finding.
     if (unreadableApis.has(svc)) continue;
     const available = await serviceOperationIds(docsDir, svc, featureDir, context);
     for (const op of ops) {
@@ -235,7 +235,7 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
         issues.push({ severity: "warn", code: "spec-api.op-pending", message: `requirement in ${svc} governs '${op}', defined by in-flight ${other} — archive it first` });
         continue;
       }
-      issues.push({ severity: "error", code: "spec-api.op-undefined", message: `requirement in ${svc} governs '${op}', not defined in ${svc}'s OpenAPI` });
+      issues.push({ severity: "error", code: "spec-api.op-undefined", message: `requirement in ${svc} governs '${op}', not defined in ${svc}'s OpenAPI${undefinedGovernedRemedy(docsDir, featureDir, svc)}` });
     }
   }
 
@@ -291,7 +291,7 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
       if (other !== undefined) {
         issues.push({ severity: "warn", code: "c4-api.op-pending", message: `${svcOf(r.source)} calls '${r.op}' on ${target}, defined by in-flight ${other} — archive it first` });
       } else {
-        issues.push({ severity: "error", code: "c4-api.op-undefined", message: `${svcOf(r.source)} calls '${r.op}' on ${target}, but ${target}'s OpenAPI does not define it (contract broken)` });
+        issues.push({ severity: "error", code: "c4-api.op-undefined", message: `${svcOf(r.source)} calls '${r.op}' on ${target}, but ${target}'s OpenAPI does not define it (contract broken)${pathable === undefined ? "" : undefinedCallRemedy(docsDir, featureDir, target, svcNames.some((s: string) => s === target))}` });
       }
     }
     // Governed by THIS target's requirements, not by anybody's. An operationId

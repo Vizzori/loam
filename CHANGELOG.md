@@ -354,6 +354,18 @@ the `landscape` target, where the run used to grade nothing.
   `architecture/obligations.yaml` at all nothing is: the file is the axis's opt-in, and a walk tagged
   edges on such a fleet expecting a finding. The row now says so. Explain and agent-page prose only.
 
+### Fixed — `c4-api.op-undefined` and `spec-api.op-undefined` name the file that adds the operation
+
+- Both stopped at the fact — "<target>'s OpenAPI does not define it (contract broken)" and "not
+  defined in <svc>'s OpenAPI" — and `loam new --touches` scaffolds no `openapi.yaml`, so a walk
+  could not tell which file was meant. Each now names the feature's `specs/<svc>/openapi.yaml` by
+  its docs-relative path (for an edge, when its target is a service the fleet enumerates) and keeps
+  the other reading ("or correct the edge's op", "or correct the line"). `c4-api.op-undefined` onto a service the feature has no
+  `specs/` folder for adds that the folder owes a `spec.md` too, and `spec-api.op-undefined` adds
+  that `Operations:` in `spec.md` names the service's own operations, so one it calls on another
+  service is governed on that service's requirement. The two explain rows say the same. Prose
+  only: the codes, severities and exit codes are unchanged, and each message keeps its old opening.
+
 ## [0.2.0-alpha.22] - 2026-12-09
 
 Everything on `main` since `0.2.0-alpha.21`: three gaps in the acceptance chain that let a check
