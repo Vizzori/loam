@@ -22,7 +22,8 @@ and no flag or command.
 
 The fixes from the Ukrainian walk add no code, flag, command or payload key. On the next
 `loam gherkin` they rename the generated `.feature` files of requirements whose names are written
-in a non-Latin script.
+in a non-Latin script. `loam new --title` names a new feature directory by the same rule; a
+directory that exists keeps its name.
 
 Exit codes and one refusal code move after upgrading. `loam validate --feature` and `--all` exit 0
 (`valid: true`) on a feature that only waits for another feature in flight to add an element it
@@ -194,6 +195,23 @@ added, and nothing was renamed or retired.
   `loam gherkin` for a second feature that changes the same requirement writes its own file instead
   of refusing with `gherkin-conflict` (exit 0 where it was 1), and `loam gherkin --service <id>`
   writes the living words beside the in-flight file instead of keeping it, so the runner runs both.
+
+### Fixed — `loam new --title` names the feature directory with the letters of its title
+
+- **A title in a non-Latin script no longer leaves the directory without a word of it.**
+  `loam new FEAT-130 --title "Мій платіж"` wrote `features/FEAT-130/`; it now writes
+  `features/FEAT-130-мій-платіж/`. A Latin title is no longer cut at every accented letter:
+  `Facturación diferida` was `FEAT-4-facturaci-n-diferida` and is now
+  `FEAT-4-facturacion-diferida`, and a letter with no accent to fold is kept (`Straße` was
+  `…-stra-e`, now `…-straße`). The rule is the one `loam gherkin` names a requirement's file by. A
+  title of plain ASCII letters and digits gives the same directory as before.
+- **`path` and `created[]` in `loam new --json` carry those letters.** They used to be ASCII for
+  every title. A script that reads them must decode loam's output as UTF-8: Windows PowerShell 5.1
+  decodes a native command's output in the console code page, so `path` arrives garbled unless
+  `[Console]::OutputEncoding` is set to UTF-8.
+- **A directory that exists keeps its name.** Every command still finds a feature by the id at the
+  front of its directory name, so nothing moves on upgrade. No code, flag, command or payload key
+  was added.
 
 ## [0.2.0-alpha.22] - 2026-12-09
 

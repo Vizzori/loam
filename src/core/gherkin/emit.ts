@@ -17,6 +17,7 @@ import type { FeatureEntry } from "../repo/entries.js";
 import type { FleetContext } from "../fleet-context.js";
 import type { DocsDir } from "../kernel/ids/dirs.js";
 import type { PathableService } from "../kernel/ids/service.js";
+import { pathSlug } from "../kernel/text/slug.js";
 import { type ScenarioAxis } from "./digest.js";
 import { gherkinStampLine, scenarioDigest, scenarioDigestTag } from "./stamp.js";
 
@@ -29,52 +30,24 @@ export function axisLabel(axis: SpecAxis): "business" | "arch" {
 }
 
 /**
- * A requirement name as a file name: lowercase, every non-letter/digit run one
- * hyphen, edges trimmed.
+ * A requirement name as a file name: `pathSlug`'s rule (core/kernel/text/
+ * slug.ts), which `loam new` names a feature directory by too.
  *
- * The keep-set is `\p{L}\p{N}`, not `[a-z0-9]`, because an ASCII-only slug is
- * not a slug of a non-Latin fleet — it is the empty string. Every requirement
- * written in Chinese, Japanese, Korean, Greek, Cyrillic or Hebrew slugged to
- * nothing, fell back to `requirement`, and the whole service's suite came out
- * as `requirement.feature`, `requirement-2.feature`, … : file names that name
- * nothing, in the one place the mapping is supposed to be legible. So letters
- * of every script survive as themselves.
+ * That rule keeps letters of every script, not `[a-z0-9]`, because an
+ * ASCII-only slug is not a slug of a non-Latin fleet — it is the empty string.
+ * Every requirement written in Chinese, Japanese, Korean, Greek, Cyrillic or
+ * Hebrew slugged to nothing, fell back to `requirement`, and the whole
+ * service's suite came out as `requirement.feature`, `requirement-2.feature`,
+ * … : file names that name nothing, in the one place the mapping is supposed to
+ * be legible. Its module says why Latin accents fold and nothing else does.
  *
- * LATIN accents are folded rather than kept, and that is the reason for NFKD
- * first: decomposing splits `é` into `e` + a combining acute, and dropping the
- * mark leaves `e`. Without the fold `émojis` and `emojis` would be two files
- * that look identical in a directory listing — and on a filesystem that
- * normalises names (APFS, and HFS+ before it) they would be one file, silently,
- * with the second emission overwriting the first.
- *
- * The fold is Latin-only, and the result is recomposed (NFC), because NFKD
- * splits far more than accents. It used to drop every `\p{M}` it produced, and
- * that rewrote letters of other scripts into different letters: Ukrainian
- * `й`/`ї` came out as `и`/`і` (`Мій платіж` → `міи-платіж`), Japanese lost
- * its dakuten (`パスワード` → `ハスワート`), Devanagari lost its vowel signs, and
- * Hangul was left as decomposed jamo — a name no author typed, in the one place
- * the mapping is supposed to be legible. So a mark survives exactly when it
- * sits on a letter of a non-Latin script; one on a Latin letter is the accent
- * fold above, and one on no letter at all (an emoji's variation selector, a
- * keycap's enclosing mark) is dropped with the symbol it decorated. Marks
- * that remain are part of the keep-set — a Devanagari vowel sign is not a word
- * break — and NFC puts what NFKD split back together, so the same name always
- * lands on the same bytes.
- *
- * A name this still leaves empty (all punctuation or emoji) falls back to
+ * A name the rule leaves empty (all punctuation or emoji) falls back to
  * "requirement" and lets the collision counter number it. Runs collapse to a
  * SINGLE hyphen, which is what keeps the `arch--` prefix an axis marker no
  * business slug can spell.
  */
 export function slugOf(name: string): string {
-  const s = name
-    .normalize("NFKD")
-    .replace(/(\p{Script=Latin})\p{M}+/gu, "$1")
-    .replace(/(^|[^\p{L}\p{M}])\p{M}+/gu, "$1")
-    .toLowerCase()
-    .normalize("NFC")
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
-    .replace(/^-+|-+$/g, "");
+  const s = pathSlug(name);
   return s.length > 0 ? s : "requirement";
 }
 
