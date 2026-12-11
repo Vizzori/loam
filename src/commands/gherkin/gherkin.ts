@@ -170,8 +170,11 @@ export function registerGherkin(program: Command): void {
       //
       // A feature run reads the living specs too, without emitting them: its
       // files are named as the living run names the requirements they change
-      // (`planEmission`'s `living`), so it never takes another requirement's
-      // file name. A service with no living spec yet numbers its delta alone.
+      // (`planEmission`'s `living`), so when it runs it takes no other
+      // requirement's file name. A later archive can renumber the living suite
+      // under it (`fileNames` in core/gherkin/emit.ts says what then happens).
+      // An axis with no living spec yet is passed as an empty one, so its
+      // delta numbers as the merge would build that spec from nothing.
       const byAxis: Array<{ axis: SpecAxis; reqs: Requirement[] }> = [];
       const living: Array<{ axis: SpecAxis; reqs: Requirement[] }> = [];
       const readSpec = async (path: string): Promise<Requirement[]> =>
@@ -235,8 +238,10 @@ export function registerGherkin(program: Command): void {
           .map((c) => `${rel(c.path)} is @${c.owners.join(" @")} (requirement '${c.requirement.name}')`)
           .join("; ");
         // Two requirements can be refused on ONE file: one at its planned
-        // name, and the one the file renders, when an upgrade or a rename by
-        // hand left it under the first one's name. So the count is of files.
+        // name, and the one the file renders, when an upgrade, a rename by
+        // hand, an archive that renumbered the living suite, or the owning
+        // feature's rename by Requirement-ID (which keeps the living file
+        // name) left it under the first one's name. So the count is of files.
         const files = new Set(conflicts.map((c) => c.path)).size;
         const message =
           `Cannot emit gherkin for ${scope.featureId}: ${files} file(s) belong to another feature still in flight — ${detail}. ` +

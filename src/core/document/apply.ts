@@ -65,10 +65,11 @@ export function replacementsOf(living: Requirement[], delta: Requirement[]): Rep
 }
 
 // The selection below (Requirement-ID when given, else the exact heading, the
-// first match) is read a second time by `../gherkin/emit.ts`'s `fileNames`,
-// which names a feature's `.feature` files after the living requirements its
-// delta selects. Change the two together, or a feature's file takes another
-// requirement's living file name again.
+// first match, among the requirements as the delta's earlier entries left them)
+// is read a second time, over the ADDED and MODIFIED entries only, by
+// `../gherkin/emit.ts`'s `fileNames`, which names a feature's `.feature` files
+// after the requirements its delta selects. Change the two together, or a
+// feature's file takes another requirement's living file name again.
 function foldDelta(living: Requirement[], delta: Requirement[]): { merged: Requirement[]; replaced: Replacement[] } {
   const malformed = [...requirementIdProblems(living), ...requirementIdProblems(delta)];
   if (malformed.length > 0) {

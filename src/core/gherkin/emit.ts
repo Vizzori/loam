@@ -159,18 +159,34 @@ export function planEmission(
  * Selection follows the merge (`../document/apply.ts`, which points back
  * here): the `Requirement-ID` when the delta gives one, the exact heading
  * otherwise, the first match either way. That holds for ADDED as well, which
- * the merge lets replace an existing requirement. A requirement that selects
- * nothing numbers on past every living name. That is where the merge appends
- * it, and it is never the name of another requirement's living file.
+ * the merge lets replace an existing requirement. Like the merge, it selects
+ * among the requirements as the delta's earlier ADDED and MODIFIED entries
+ * left them: renamed by an earlier entry, a requirement answers to its new
+ * heading only, and one an earlier entry appended can be selected too. A
+ * REMOVED entry never reaches it (the caller keeps ADDED and MODIFIED only),
+ * so a requirement the delta both removes and changes keeps its living name
+ * here, where the merge drops it or appends it again. A requirement that
+ * selects nothing numbers on past every living name. That is where the merge
+ * appends it, and no living requirement holds that name when the run reads
+ * the living spec.
  *
  * Nothing refuses a delta that selects one requirement twice. Each entry
  * still gets a file of its own, so the run never writes one file twice. The
- * living name goes to the LAST entry, whose words the merge keeps in that
- * requirement's place, and the earlier ones number past every living name.
+ * requirement's name goes to the LAST entry, whose words the merge keeps in
+ * its place, and the earlier ones number past every other name.
  *
- * The numbering is the living one as it stands while the feature is in
- * flight. A later archive that removes or renames a requirement can move a
- * name, and the next living run then renames the file.
+ * The numbering is the living one as the feature's run reads it. Any
+ * archive, this feature's own included, that adds, removes or renames a
+ * requirement in the same `-N` sequence (one that slugs alike, or whose own
+ * slug is a numbered name of it, as "Capture a payment 2" holds
+ * `capture-a-payment-2.feature`) can renumber it. After this feature's own
+ * archive, the next living run renames the files. While the feature is in
+ * flight, only its next `loam gherkin <FEAT>` moves its file: a living run
+ * keeps an in-flight file under the name it has. When another feature's
+ * archive has given that name to another requirement, the living run keeps
+ * the file for that requirement too, writes nothing for it and deletes a
+ * file it had under another name (`gherkin.missing`), until this feature's
+ * run or archive and the living run after it.
  */
 function fileNames(
   axis: SpecAxis,
@@ -187,17 +203,25 @@ function fileNames(
     return fileName;
   };
   if (living === undefined) return reqs.map((r) => ({ requirement: r, fileName: next(r.name) }));
-  const slots = living.map((l) => ({ living: l, fileName: next(l.name) }));
-  const picks = reqs.map((r) => ({
-    requirement: r,
-    slot: slots.find((s) => (r.id === undefined ? s.living.name === r.name : s.living.id === r.id)),
-  }));
-  const last = new Map<(typeof slots)[number], (typeof picks)[number]>();
-  for (const p of picks) if (p.slot !== undefined) last.set(p.slot, p);
-  return picks.map((p) => ({
-    requirement: p.requirement,
-    fileName: p.slot !== undefined && last.get(p.slot) === p ? p.slot.fileName : next(p.requirement.name),
-  }));
+  // One slot per requirement of the spec the merge is building: its file
+  // name, the heading and id it carries after the entries read so far, and
+  // the entry that holds it. The id never changes: an entry that selects by
+  // Requirement-ID selects an equal one, and an entry written by heading
+  // alone keeps the requirement's id, as the merge's `inheritedId` does.
+  type Slot = { name: string; readonly id: Requirement["id"]; fileName: string; holder?: Requirement };
+  const slots: Slot[] = living.map((l) => ({ name: l.name, id: l.id, fileName: next(l.name) }));
+  for (const r of reqs) {
+    const slot = slots.find((s) => (r.id === undefined ? s.name === r.name : s.id === r.id));
+    if (slot === undefined) {
+      slots.push({ name: r.name, id: r.id, fileName: next(r.name), holder: r });
+    } else {
+      slot.name = r.name;
+      slot.holder = r;
+    }
+  }
+  const held = new Map<Requirement, string>();
+  for (const s of slots) if (s.holder !== undefined) held.set(s.holder, s.fileName);
+  return reqs.map((r) => ({ requirement: r, fileName: held.get(r) ?? next(r.name) }));
 }
 
 /**

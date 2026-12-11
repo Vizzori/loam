@@ -23,9 +23,12 @@ and no flag or command.
 
 The fixes from the Ukrainian walk add no code, flag, command or payload key. On the next
 `loam gherkin` they rename the generated `.feature` files of requirements whose names hold a
-letter or sign the old rule rewrote or dropped (`й`, `ї`, `ё`, kana with dakuten, Devanagari
-vowel signs, Hangul, accented Greek); every other living name, Latin or not, keeps its file. A
-feature's file can still move, since `loam gherkin <FEAT>` now numbers as the living run does.
+letter or sign the old rule rewrote or dropped and the new one keeps (among them `й`, `ї`, `ў`,
+`ё`, kana with dakuten, Devanagari and other Indic vowel signs, Hangul, accented Greek; a Latin
+accent still folds). Every other living name, Latin or not, keeps its file, unless the old rule
+numbered it past one of those: `Міи платіж` after `Мій платіж` moves from `міи-платіж-2.feature`
+to the bare name, and a third name slugging alike from `-3` to `-2`. A feature's file can also
+move, since `loam gherkin <FEAT>` now numbers as the living run does.
 `loam new --title` names a new feature directory by the same rule; a directory that exists keeps
 its name. `loam diff`'s `notCompared` gains values (the `loam diff` section); the key stays.
 `path` in `loam gherkin --json` can name a file under a name the run did not plan, and
@@ -37,27 +40,35 @@ The trap fixes added no code, flag, command or payload key.
 Exit codes and one refusal code move after upgrading. `loam validate --feature` and `--all` exit 0
 (`valid: true`) on a feature that only waits for another feature in flight to add an element it
 draws. They used to exit 1, so the exit code alone no longer says the archive will take it. In
-`loam status` that feature reads `stage: "blocked"`, lists the other feature in `blockedBy` and
-gets `next.archive-first`. `loam archive` refuses it with `not-coherent` (exit 1), and `--approve`
-does not move that. It used to answer `merge-failed`, or archive at exit 0 when nothing it added
-used the element. Both `validate` forms exit 1 on a feature whose routed service model would not
-parse, which they used to pass. Under `--strict` the exit code can move either way: a
-`c4.op-ungoverned` warning disappears where another feature in flight governs the operation, and a
-`delta.element-pending` warning can appear, and so can `gherkin.missing` where a requirement's file
-sits under another name: `loam gherkin --service` keeps the in-flight file without writing the
-living one beside it, and `loam gherkin <FEAT>` deletes the living one. `loam gherkin <FEAT>` exits
-1 with `gherkin-conflict` where it used to exit 0 and write a second file, when another feature in
-flight holds the requirement's file under another name (the file-under-any-name section). It also
-reads the service's living specs now, so it exits 1 with `repository-unavailable` where a living
-`spec.md` or `arch.spec.md` is not UTF-8, as `loam gherkin --service` already did. `loam validate
---all --base <ref>` exits 1 on a branch that changed only `capabilities/`, `glossary/` or
-`AGENTS.md` when the landscape carries an error, including one the branch did not write, where it
-graded nothing and exited 0; under `--strict` it also exits 1 on that vocabulary's warnings,
-including ones already at the base. The same holds for a branch that changed only the root
-`likec4.config.json` or a `subsystem.yaml`, and under `--strict` it also exits 1 on the map's own
-warnings — the ones a branch changing `architecture/` owes — including ones already at the base.
-Under `--strict`, `validate` can also exit 1 on an `api.op-unconsumed` warning that an edge calling
-the same operationId on another service used to silence.
+`loam status` that feature reads `stage: "blocked"`, lists the other feature in `blockedBy` and gets
+`next.archive-first`. `loam archive` refuses it with `not-coherent` (exit 1), and `--approve` does
+not move that. It used to answer `merge-failed`, or archive at exit 0 when nothing it added used the
+element. Both `validate` forms exit 1 on a feature whose routed service model would not parse, which
+they used to pass. Under `--strict` the exit code can move either way: a `c4.op-ungoverned` warning
+disappears where another feature in flight governs the operation, and a `delta.element-pending`
+warning can appear, and so can `gherkin.missing` where a requirement's file sits under another name:
+`loam gherkin --service` keeps the in-flight file without writing the living one beside it, and
+`loam gherkin <FEAT>` deletes the living one. Where an in-flight file's name has become another
+requirement's (after the slug change, or after another feature's archive renumbers the suite), the
+living run keeps that file for both, writes nothing for the other one and deletes any file it had
+under another name, so `gherkin.missing` can appear there too. `loam gherkin <FEAT>` exits 1 with
+`gherkin-conflict` where it used to exit 0 and write a second file, when another feature in flight
+holds the requirement's file under another name (the file-under-any-name section). It exits 1 the
+same way where it used to exit 0 when it and another feature in flight change one requirement under
+different headings, one or both renaming it by `Requirement-ID:`: both now plan the living file's
+name, and whichever runs second refuses. It also reads the service's living specs now, so it exits 1
+with `repository-unavailable` where a living `spec.md` or `arch.spec.md` is not UTF-8, and with
+`internal` where one cannot be read, as `loam gherkin --service` already did. It exits 0 where it
+used to exit 1 with `gherkin-conflict` when the file it refused on was another requirement's, named
+by a `-2` counter it no longer runs over its own delta alone. `loam validate --all --base <ref>`
+exits 1 on a branch that changed only `capabilities/`, `glossary/` or `AGENTS.md` when the landscape
+carries an error, including one the branch did not write, where it graded nothing and exited 0;
+under `--strict` it also exits 1 on that vocabulary's warnings, including ones already at the base.
+The same holds for a branch that changed only the root `likec4.config.json` or a `subsystem.yaml`,
+and under `--strict` it also exits 1 on the map's own warnings — the ones a branch changing
+`architecture/` owes — including ones already at the base. Under `--strict`, `validate` can also
+exit 1 on an `api.op-unconsumed` warning that an edge calling the same operationId on another
+service used to silence.
 
 ### Added — standalone JSON Schema documents as contracts: `schemas/<name>.schema.json`
 
@@ -260,17 +271,29 @@ added, and nothing was renamed or retired.
   "Authorize a payment", so the feature run replaced it, and that requirement went untested until
   the feature archived. A feature run now gives each requirement it changes the name its living
   requirement has, selected as the archive merge selects it: by `Requirement-ID:`, else by exact
-  heading. A requirement that selects nothing numbers past every living name. So, even in a suite
-  named in Latin script, a feature's `files[].path` can differ from earlier releases: `-2` where
-  the living suite numbers the requirement `-2`, and `-3` for an ADDED that slugs like two living
-  requirements. A MODIFIED that renames a requirement by its `Requirement-ID:` replaces the living
-  file under the old heading's name. It used to write a second file under the new name, and the
-  runner ran both. After the archive, the next `loam gherkin --service <id>` renames that file
-  (`deleted[]` the old name, `written` the new). A delta that repeats a heading gets one file per
-  entry, and the living name holds the last entry, whose words the merge keeps.
+  heading, among the requirements as the delta's earlier ADDED and MODIFIED entries left them. A
+  REMOVED entry is not read, so a requirement the delta removes and also modifies keeps its living
+  name while in flight. A requirement that selects nothing numbers past every living name. So, even
+  in a suite named in Latin script, a feature's `files[].path` can differ from earlier releases:
+  `-2` where the living suite numbers the requirement `-2`, and `-3` for an ADDED that slugs like
+  two living requirements. A MODIFIED that renames a requirement by its `Requirement-ID:` replaces
+  the living file under the old heading's name. It used to write a second file under the new name,
+  and the runner ran both. After the archive, the next `loam gherkin --service <id>` moves that
+  requirement to its new name. While that feature is in flight, another feature in flight that
+  changes the same requirement plans the same file, so whichever of the two runs second refuses with
+  `gherkin-conflict` (exit 1), where both used to exit 0 unless both renamed it to the same heading.
+  An entry that repeats the old heading after such a rename numbers past every name, as the merge
+  appends it. A delta that repeats a heading gets one file per entry, and the requirement's name
+  holds the last entry, whose words the merge keeps, whether the heading is living or the delta adds
+  it. Any archive, the feature's own included, that adds, removes or renames a requirement in the
+  same `-N` sequence (slugging alike, or slugging to a numbered name such as `Capture a payment 2`)
+  can renumber the living suite: a feature that removes "Capture a payment" and modifies "Capture: a
+  payment" writes `capture-a-payment-2.feature`, and the next living run after its archive moves it
+  to `capture-a-payment.feature`.
 - **To name its files, `loam gherkin <FEAT>` reads the service's living `spec.md` and
   `arch.spec.md`.** One that is not UTF-8 refuses the run with `repository-unavailable` (exit 1),
-  and one that cannot be read fails it, as `loam gherkin --service <id>` already did.
+  and one that cannot be read fails it with `internal` (exit 1), as `loam gherkin --service <id>`
+  already did.
 - **In a suite an earlier release wrote, a feature in flight keeps its file's name until its own
   `loam gherkin <FEAT>` moves it.** Where that name is now another requirement's, run that
   feature's `loam gherkin <FEAT>` first. Until it does, `loam gherkin --service <id>` lists both
@@ -281,6 +304,16 @@ added, and nothing was renamed or retired.
   requirement's new name is not found under the old one either: until the feature's own run, the
   living run writes the old name beside it, and the runner tests both. No code, flag, command or
   payload key was added.
+- **Another feature's archive can renumber the living suite under a feature in flight, and only the
+  feature's own `loam gherkin <FEAT>` moves its file.** The feature's file keeps the name the living
+  suite gave its requirement when the feature ran, and a living run keeps an in-flight file under
+  the name it has. When an archive gives that name to another requirement (the one it adds, or, by
+  removing or renaming one ahead of it, a living requirement that had a file), the living run lists
+  the feature's file as `kept` for that requirement too, writes nothing for it and deletes the file
+  it had under another name, and `loam validate --service` reports `gherkin.missing`, whose hint
+  names `loam gherkin --service <id>`, which does not clear it. Run the feature's
+  `loam gherkin <FEAT>`, or archive the feature, and then the living run: it writes that
+  requirement's file and clears the finding.
 
 ### Fixed — `loam new --title` names the feature directory with the letters of its title
 

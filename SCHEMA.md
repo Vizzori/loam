@@ -2589,8 +2589,13 @@ digest:
   business slug can ever begin `arch--`; requirements slugging identically are numbered in document
   order (`retry.feature`, `retry-2.feature`). A feature run names each file as the living run names
   the requirement it changes, selected as the archive merge selects it (`Requirement-ID:`, else the
-  exact heading), and numbers one that selects nothing past every living name, so a feature's file
-  never takes another requirement's living file name;
+  exact heading, among the requirements as the delta's earlier ADDED and MODIFIED entries left
+  them; a REMOVED entry is not read), and numbers one that selects nothing past every living name,
+  so when it runs a feature's file takes no other requirement's living file name. An archive that
+  adds, removes or renames a requirement in the same `-N` sequence (slugging alike, or slugging to
+  a numbered name such as `Retry 2`) can renumber the living suite: after the feature's own
+  archive the next living run renames the files, and while the feature is in flight its next run
+  moves its file;
 - steps: a scenario body line that is a list bullet (`-`, `*`, `+`) whose text — after stripping the
   marker and a `**bold**` wrapper around the keyword, trailing colon tolerated — opens with
   Given/When/Then/And/But (case-insensitive, so the OpenSpec `- **WHEN** ...` convention counts)
@@ -2709,17 +2714,24 @@ requirements, digests unchanged, and the same bytes grade current with no rewrit
 guards the writer too: a living-mode `loam gherkin` neither deletes NOR overwrites an in-flight
 file, even when a MODIFIED requirement's living emission collides with its filename — the file is
 reported as kept (`action: "kept"` under `--json`), because replacing it would silently revert the
-delta's wording mid-flight. Both that exemption and `loam gherkin <FEAT>`'s `gherkin-conflict`
-find the in-flight file by the requirement it renders — its axis (`@architecture` or not) and its
-`Feature:` name — and not only under the file name the plan computes, which a loam upgrade or a
-move or rename by hand can move. A living run keeps such a file under the name it has (`path`
-names it), writes nothing under the planned name, and deletes what sits there; a feature run
-refuses unless the planned name already holds its own file. A feature run also deletes a stamped
+delta's wording mid-flight. Both that exemption and `loam gherkin <FEAT>`'s `gherkin-conflict` find
+the in-flight file by the requirement it renders — its axis (`@architecture` or not) and its
+`Feature:` name — and not only under the file name the plan computes, which a loam upgrade, a move
+or rename by hand, or an archive that renumbers the `-2` counter can move. A living run keeps such a
+file under the name it has (`path` names it), writes nothing under the planned name, and deletes
+what sits there; a feature run refuses unless the planned name already holds its own file. The
+planned path is checked first, whichever requirement its in-flight file renders: a living run keeps
+that file, and a feature run refuses on another feature's. So when another feature's archive gives
+the name of a feature's file to another requirement (the one it adds, or, by removing or renaming
+one ahead of it, a living requirement that had a file), the living run writes nothing for that
+requirement and deletes a file it had under another name (`gherkin.missing`), until the holding
+feature's own run or its archive, and the living run after it. A feature run also deletes a stamped
 file for a requirement it writes when that file sits under another name and no feature in flight
-holds it, as it replaces one under the same name. An abandoned feature's tag names nothing active, so its files fall to
-`gherkin.orphaned` and regeneration removes them. Mid-flight, a MODIFIED requirement's reworded
-living scenarios do report `gherkin.missing` — the suite tests the delta's words while the living
-spec still promises the old ones; that is true, and archiving the feature clears it.
+holds it, as it replaces one under the same name. An abandoned feature's tag names nothing active,
+so its files fall to `gherkin.orphaned` and regeneration removes them. Mid-flight, a MODIFIED
+requirement's reworded living scenarios do report `gherkin.missing` — the suite tests the delta's
+words while the living spec still promises the old ones; that is true, and archiving the feature
+clears it.
 
 The loop is closed end to end: generate → write step definitions (outside `loam/`) → run the suite
 with a JSON report — `cucumber-js --format json:report.json`, the CI recipe; cucumber-jvm, behave

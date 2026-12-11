@@ -1181,6 +1181,21 @@ item gets promoted — it went from here to `## Now` and from there to
     changes that value.
   - **A comma list is refused with the grammar alone** for capability ids and `--modifies`; the
     service-id lists now say to repeat the flag.
+- **Left open: an in-flight `.feature` file the living numbering hands to another requirement
+  (2026-12-12).** A feature run now names its files as the living run numbers them, but only as the
+  living spec stands when it runs. When another feature's archive gives the in-flight file's name to
+  another requirement (one it adds, like `Capture, a payment` beside the feature's
+  `Capture; a payment`, or, by removing or renaming one ahead of it, a living requirement that had a
+  file), the living run keeps the file for that requirement too (`kept`, exit 0), writes nothing for
+  it and deletes the file it had. `gherkin.missing` then names `loam gherkin --service <id>`, which
+  clears it only after the feature's own `loam gherkin <FEAT>` or its archive. The CHANGELOG and
+  SCHEMA state this. Fixing it is a contract move either way: a living run that numbers past names
+  an in-flight file holds changes `files[].path` for a living requirement, and a distinct `kept`
+  reason or a hint that names the holding feature needs validate to plan names it does not plan
+  today. Beside it, already in alpha.22: two features in flight whose different ADDED requirements
+  slug alike both number to the same name, and the second refuses with `gherkin-conflict`. Since the
+  file-under-any-name fix, that refusal's text says the two share a requirement (alpha.22's said a
+  file name). Each waits for a team that meets it.
 
 Exit criteria for promoting a Later item:
 
