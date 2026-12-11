@@ -1003,6 +1003,26 @@ describe("--json contract and failures", () => {
     });
   });
 
+  it("an already-exists refusal says how to add a service by hand, or that an archived id is history", async () => {
+    // A walk re-ran `loam new <FEAT> --touches <svc>` to add a service to its
+    // feature and got "already exists" and nothing else: `new` never extends.
+    const files = {
+      ...livingService("svc-a"),
+      "features/FEAT-1-split/intent.md": "# mine\n",
+      "features/archive/FEAT-2-old/intent.md": "# old\n",
+    };
+    await withProject(files, async (p) => {
+      const active = JSON.parse((await runLoam(p.workDir, "new", "FEAT-1", "--touches", "svc-a", "--json")).stdout).error;
+      expect(active.code).toBe("already-exists");
+      expect(active.message).toContain("does not extend");
+      expect(active.message).toContain("features/FEAT-1-split/specs/svc-a/spec.md");
+      const archived = JSON.parse((await runLoam(p.workDir, "new", "FEAT-2", "--json")).stdout).error;
+      expect(archived.code).toBe("already-exists");
+      expect(archived.message).toContain("loam unarchive FEAT-2");
+      expect(archived.message).not.toContain("specs/");
+    });
+  });
+
   it("reports a bad id inside the envelope", async () => {
     await withProject({}, async (p) => {
       const res = await runLoam(p.workDir, "new", "nonsense", "--json");

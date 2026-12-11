@@ -321,6 +321,16 @@ the `landscape` target, where the run used to grade nothing.
   declares is a duplicate. Template text only: the file `loam new` writes still declares
   the same things.
 
+### Fixed — `loam new`'s `already-exists` refusal says what to do instead
+
+- A re-run of `loam new <FEAT> --touches <svc>` to add a service to an existing feature was told
+  only "already exists". The refusal now says `loam new` does not extend a feature and names the
+  documents the run would have written under it — each `specs/<svc>/` file and each capability's
+  `spec.md` — to write by hand, or, while nothing in the feature is worth keeping, to delete it and
+  scaffold once with every `--touches`, `--new-service` and `--capability`. For an archived
+  feature it says to pick a new id, and that `loam unarchive <FEAT>` reopens it only by taking its
+  merge back out of the living docs. Prose only: `already-exists` and the exit code are unchanged.
+
 ## [0.2.0-alpha.22] - 2026-12-09
 
 Everything on `main` since `0.2.0-alpha.21`: three gaps in the acceptance chain that let a check
