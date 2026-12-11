@@ -23,7 +23,7 @@ import { UnsafePathError } from "../kernel/path-safety.js";
 import { LOAM_VERSION } from "../envelope/version.js";
 import { featureFilesUnder, gherkinRoot, scenarioDigest } from "./stamp.js";
 import { axisLabel, emissionInput, planEmission, type ByAxis } from "./emit.js";
-import { featureSegments, handEdits, parseStampedFeature, type FeatureSegments, type StampedFeature } from "./read.js";
+import { featureSegments, handEdits, parseStampedFeature, requirementKey, stampedAxis, type FeatureSegments, type StampedFeature } from "./read.js";
 import type { DocsDir } from "../kernel/ids/dirs.js";
 
 /** Where a service's generated suite is, and what it answers to. */
@@ -145,7 +145,7 @@ export async function gherkinFindings(ctx: SuiteContext): Promise<Finding[]> {
   const suite = await readSuite(root, ctx.repoDir);
   let stampedScenarios = 0;
   for (const { file } of suite) {
-    const axis = file.tags.includes("architecture") ? "arch" : "business";
+    const axis = stampedAxis(file);
     for (const s of file.scenarios) stampedDigests[axis].add(s.digest);
     stampedScenarios += file.scenarios.length;
   }
@@ -165,7 +165,7 @@ export async function gherkinFindings(ctx: SuiteContext): Promise<Finding[]> {
   }
   for (const { rel, file } of suite) {
     if (file.tags.some((t) => active.has(t))) continue;
-    const state = axes.get(file.tags.includes("architecture") ? "arch" : "business")!;
+    const state = axes.get(stampedAxis(file))!;
     if (file.featureName === null || !state.reqNames.has(file.featureName)) {
       findings.push({
         severity: "warn",
@@ -297,7 +297,7 @@ async function suiteEdits(
     const out: PlanRead = { all: [], requirements: new Map() };
     for (const p of planEmission(byAxis, { service: ctx.service, featureTag: tag, version: LOAM_VERSION })) {
       const cut = featureSegments(p.content)!;
-      const req = `${axisLabel(p.axis)}\n${p.requirement.name}`;
+      const req = requirementKey(axisLabel(p.axis), p.requirement.name);
       out.all.push(cut);
       if (!out.requirements.has(req)) out.requirements.set(req, cut);
     }
@@ -310,7 +310,7 @@ async function suiteEdits(
     if (disk === null) continue;
     const owner = read.features.find((f) => file.tags.includes(f.id));
     const reference = await plan(owner, owner?.id ?? file.tags.find((t) => isFeatureId(t)));
-    const req = `${file.tags.includes("architecture") ? "arch" : "business"}\n${file.featureName ?? ""}`;
+    const req = requirementKey(stampedAxis(file), file.featureName ?? "");
     const found = handEdits(disk, { file: reference.requirements.get(req) ?? null, all: reference.all });
     const touched = disk.scenarios.filter((s) => found.header || found.digests.includes(s.digest));
     if (!found.header && touched.length === 0) continue;

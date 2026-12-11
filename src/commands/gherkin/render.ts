@@ -10,21 +10,21 @@
  * share a module with the write path that can grow past them.
  */
 import { relative } from "node:path";
-import { type Action, type ActionRow } from "./reconcile.js";
+import { type Action, type ActionRow, type Orphan } from "./reconcile.js";
 
 /** What the text view needs that the plan does not carry. */
 export interface RenderContext {
   service: string;
   /** Repo-relative `<gherkinDir>/loam/`. */
   root: string;
-  /** Absolute suite root — orphan paths are printed relative to it. */
+  /** Absolute suite root — orphan and kept paths are printed relative to it. */
   absRoot: string;
   featureId: string | null;
   dryRun: boolean;
   /** Feature ids still in flight, for naming who owns a kept file. */
   activeIds: Set<string>;
   writes: number;
-  orphans: string[];
+  orphans: Pick<Orphan, "path" | "beside">[];
 }
 
 /**
@@ -87,11 +87,15 @@ export function render(actions: ActionRow[], ctx: RenderContext): void {
         : `  ${featureId} has no ADDED or MODIFIED requirements for ${service} — nothing to emit.`,
     );
   }
+  const suiteName = (path: string): string => relative(ctx.absRoot, path).split(/[\\/]/).join("/");
   for (const a of actions) {
     if (a.action === "kept") {
       const owners = a.kept.tags.filter((t) => ctx.activeIds.has(t));
+      // The file that stays, by the name it has: an in-flight file kept under
+      // a name the plan no longer computes is not `a.fileName` (./reconcile.ts).
+      const kept = suiteName(a.path);
       console.log(
-        `  keep     ${a.fileName}  —  ${a.requirement.name}  (in flight: @${owners.join(" @")} — \`loam gherkin ${owners[0]}\` regenerates it)`,
+        `  keep     ${kept}  —  ${a.requirement.name}  (in flight: @${owners.join(" @")} — \`loam gherkin ${owners[0]}\` regenerates it)`,
       );
       continue;
     }
@@ -109,7 +113,10 @@ export function render(actions: ActionRow[], ctx: RenderContext): void {
     }
   }
   for (const o of ctx.orphans) {
-    console.log(`  delete   ${relative(ctx.absRoot, o).split(/[\\/]/).join("/")}  —  no longer in this scope`);
+    // A file under a planned name whose requirement stays in flight elsewhere
+    // is still in scope. It goes because the kept file answers for it.
+    const why = o.beside === undefined ? "no longer in this scope" : `the in-flight ${suiteName(o.beside)} answers for its requirement`;
+    console.log(`  delete   ${suiteName(o.path)}  —  ${why}`);
   }
   const wrote = `${ctx.writes} file(s)`;
   const keptNote = actions.length > ctx.writes ? `, ${actions.length - ctx.writes} kept in flight` : "";

@@ -30,7 +30,7 @@
 import { describe, expect, it, afterEach } from "vitest";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "yaml";
 import {
@@ -464,14 +464,17 @@ const FILE = "features/loam/authorize-a-payment.feature";
  * these features is archived mid-scenario below — an unpinned MODIFIED
  * requirement would stop that archive before the gherkin behaviour under test
  * is ever reached.
+ *
+ * `name` renames the living requirement and both deltas together, for the
+ * cases below whose point is the file name a requirement's name gives.
  */
-function modified(scenario: string, then: string): string {
+function modified(scenario: string, then: string, name = "Authorize a payment"): string {
   return `# payment-service — delta
 
 ## MODIFIED Requirements
 
-### Requirement: Authorize a payment
-Based-On: ${pinFor(LIVING_SPEC, "Authorize a payment")}
+### Requirement: ${name}
+Based-On: ${pinFor(livingSpec(name), name)}
 The service SHALL authorize a payment before capture.
 
 Operations: authorizePayment
@@ -488,10 +491,15 @@ Operations: authorizePayment
 `;
 }
 
-function twoFeatures(): Record<string, string> {
+/** LIVING_SPEC with its one requirement called `name`. */
+function livingSpec(name: string): string {
+  return LIVING_SPEC.replace("### Requirement: Authorize a payment", `### Requirement: ${name}`);
+}
+
+function twoFeatures(name = "Authorize a payment"): Record<string, string> {
   return {
     "architecture/landscape.likec4": LANDSCAPE,
-    "services/payment-service/spec.md": LIVING_SPEC,
+    "services/payment-service/spec.md": livingSpec(name),
     "services/payment-service/openapi.yaml": LIVING_OPENAPI,
     // Each feature states its Why: intent.empty now gates archive, and the
     // scenario below archives FEAT-2 to release its .feature file to FEAT-3.
@@ -499,11 +507,13 @@ function twoFeatures(): Record<string, string> {
     "features/FEAT-2-decline/specs/payment-service/spec.md": modified(
       "Declined authorization",
       "the payment is declined",
+      name,
     ),
     "features/FEAT-3-retry/intent.md": `---\nfeature: FEAT-3\nstatus: proposed\n---\n\n# Retry authorization\n\nLet a failed authorization be retried safely.\n`,
     "features/FEAT-3-retry/specs/payment-service/spec.md": modified(
       "Retried authorization",
       "the authorization is retried",
+      name,
     ),
   };
 }
@@ -581,6 +591,170 @@ describe("gherkin feature mode and a file another feature owns", () => {
     expect(res.code, res.out).toBe(0);
     expect(JSON.parse(res.stdout).files[0].action).toBe("replaced");
     expect(existsSync(join(p.workDir, FILE))).toBe(true);
+  });
+});
+
+/**
+ * The same file under a name the plan no longer computes. The loam before the
+ * `.feature` naming fix folded the й of "Мій платіж" into и, and a feature in
+ * flight keeps the file that loam wrote until its own `loam gherkin <FEAT>`
+ * moves it. Any change to a requirement's file name between two runs leaves
+ * the same state, so the guards are graded on the requirement, not the path.
+ */
+const UA = "Мій платіж";
+const UA_OLD = "features/loam/міи-платіж.feature";
+const UA_NEW = "features/loam/мій-платіж.feature";
+
+describe("gherkin and an in-flight file under a name the plan no longer computes", () => {
+  async function bound(files: Record<string, string>): Promise<Project> {
+    const p = await makeProject(files, { service: PAYMENT });
+    cleanups.push(() => p.destroy());
+    return p;
+  }
+
+  /** FEAT-2's emission, renamed to what the loam before the naming fix called it. */
+  async function oldNamed(p: Project): Promise<string> {
+    expect((await runLoam(p.workDir, "gherkin", "FEAT-2")).code).toBe(0);
+    await rename(join(p.workDir, UA_NEW), join(p.workDir, UA_OLD));
+    return readFile(join(p.workDir, UA_OLD), "utf8");
+  }
+
+  it("a second feature on the same requirement refuses instead of writing its own file beside it", async () => {
+    const p = await bound(twoFeatures(UA));
+    const owned = await oldNamed(p);
+
+    const res = await runLoam(p.workDir, "gherkin", "FEAT-3", "--json");
+    expect(res.code, res.out).toBe(1);
+    const payload = JSON.parse(res.stdout);
+    expect(payload.error.code).toBe("gherkin-conflict");
+    // The file named is the one that holds FEAT-2's delta, not the empty name FEAT-3 planned.
+    expect(payload.conflicts).toEqual([{ path: UA_OLD, action: "conflict", requirement: UA, inFlight: ["FEAT-2"] }]);
+    expect(existsSync(join(p.workDir, UA_NEW))).toBe(false);
+    expect(await readFile(join(p.workDir, UA_OLD), "utf8")).toBe(owned);
+  });
+
+  it("a living run keeps the in-flight file and writes no second copy for the runner", async () => {
+    const p = await bound(twoFeatures(UA));
+    const owned = await oldNamed(p);
+
+    const res = await runLoam(p.workDir, "gherkin", "--json");
+    expect(res.code, res.out).toBe(0);
+    const payload = JSON.parse(res.stdout);
+    expect(payload.files).toEqual([
+      expect.objectContaining({ path: UA_OLD, action: "kept", requirement: UA, inFlight: ["FEAT-2"] }),
+    ]);
+    expect(payload.deleted).toEqual([]);
+    expect(existsSync(join(p.workDir, UA_NEW))).toBe(false);
+    expect(await readFile(join(p.workDir, UA_OLD), "utf8")).toBe(owned);
+    // The text view names the file that stays, under the name it really has.
+    const prose = await runLoam(p.workDir, "gherkin");
+    expect(prose.out).toContain("keep     міи-платіж.feature");
+  });
+
+  it("a living copy already written beside the in-flight file is removed, as any unplanned file is", async () => {
+    const p = await bound(twoFeatures(UA));
+    // The state the living run before this fix left: the living words under
+    // the new name, FEAT-2's delta under the old one, both run by cucumber.
+    expect((await runLoam(p.workDir, "gherkin")).code).toBe(0);
+    const living = await readFile(join(p.workDir, UA_NEW), "utf8");
+    const owned = await oldNamed(p);
+    await writeFile(join(p.workDir, UA_NEW), living, "utf8");
+
+    // The requirement is still in scope, so the deletion says what answers for it.
+    const dry = await runLoam(p.workDir, "gherkin", "--dry-run");
+    expect(dry.out).toContain("delete   мій-платіж.feature  —  the in-flight міи-платіж.feature answers for its requirement");
+    const res = await runLoam(p.workDir, "gherkin", "--json");
+    expect(res.code, res.out).toBe(0);
+    const payload = JSON.parse(res.stdout);
+    expect(payload.files).toEqual([expect.objectContaining({ path: UA_OLD, action: "kept" })]);
+    expect(payload.deleted).toEqual([UA_NEW]);
+    expect(existsSync(join(p.workDir, UA_NEW))).toBe(false);
+    expect(await readFile(join(p.workDir, UA_OLD), "utf8")).toBe(owned);
+  });
+
+  it("the owning feature's own run moves its file to the new name — never a conflict with itself", async () => {
+    const p = await bound(twoFeatures(UA));
+    await oldNamed(p);
+
+    const res = await runLoam(p.workDir, "gherkin", "FEAT-2", "--json");
+    expect(res.code, res.out).toBe(0);
+    const payload = JSON.parse(res.stdout);
+    expect(payload.files).toEqual([expect.objectContaining({ path: UA_NEW, action: "written" })]);
+    expect(payload.deleted).toEqual([UA_OLD]);
+    // and from there the path guard refuses the second feature as before
+    expect(JSON.parse((await runLoam(p.workDir, "gherkin", "FEAT-3", "--json")).stdout).conflicts).toEqual([
+      expect.objectContaining({ path: UA_NEW, inFlight: ["FEAT-2"] }),
+    ]);
+  });
+
+  it("two in-flight files for one requirement: the one under the planned name regenerates, the other refuses", async () => {
+    const p = await bound(twoFeatures(UA));
+    // The state the old guard let in: FEAT-2's file under the old name and
+    // FEAT-3's beside it under the new one.
+    expect((await runLoam(p.workDir, "gherkin", "FEAT-3")).code).toBe(0);
+    const feat3 = await readFile(join(p.workDir, UA_NEW), "utf8");
+    await rm(join(p.workDir, UA_NEW));
+    await oldNamed(p);
+    await writeFile(join(p.workDir, UA_NEW), feat3, "utf8");
+
+    // FEAT-3 rewrites only the file it already owns: nobody's words revert and
+    // no second file appears, so refusing would only block its own delta.
+    const own = await runLoam(p.workDir, "gherkin", "FEAT-3", "--json");
+    expect(own.code, own.out).toBe(0);
+    expect(JSON.parse(own.stdout).files).toEqual([expect.objectContaining({ path: UA_NEW, action: "replaced" })]);
+    // FEAT-2's planned name holds FEAT-3's file, so FEAT-2 is the one that waits.
+    const other = await runLoam(p.workDir, "gherkin", "FEAT-2", "--json");
+    expect(other.code, other.out).toBe(1);
+    expect(JSON.parse(other.stdout).conflicts).toEqual([expect.objectContaining({ path: UA_NEW, inFlight: ["FEAT-3"] })]);
+    expect(existsSync(join(p.workDir, UA_OLD))).toBe(true);
+  });
+
+  it("a requirement the collision counter numbers differently in two scopes is held, not emitted twice", async () => {
+    const requirement = (name: string, then: string): string =>
+      `### Requirement: ${name}\nThe service SHALL capture an authorized payment.\n\n#### Scenario: ${then}\n- **Given** an authorized payment\n- **When** capture is requested\n- **Then** ${then}\n`;
+    const p = await bound({
+      "architecture/landscape.likec4": LANDSCAPE,
+      // Living order numbers "Capture: a payment" `-2`; FEAT-4 carries it
+      // alone, so its own scope names it with the bare slug.
+      "services/payment-service/spec.md": `---\nservice: payment-service\nstatus: draft\n---\n\n# payment-service\n\n## Requirements\n\n${requirement("Capture a payment", "the payment is captured")}\n${requirement("Capture: a payment", "the capture is recorded")}`,
+      "features/FEAT-4-capture/intent.md": `---\nfeature: FEAT-4\nstatus: proposed\n---\n\n# Capture\n\nRecord every capture.\n`,
+      "features/FEAT-4-capture/specs/payment-service/spec.md": `# payment-service — delta\n\n## MODIFIED Requirements\n\n${requirement("Capture: a payment", "the capture is recorded once")}`,
+    });
+    expect((await runLoam(p.workDir, "gherkin", "FEAT-4")).code).toBe(0);
+    const held = "features/loam/capture-a-payment.feature";
+    expect(parseStampedFeature(await readFile(join(p.workDir, held), "utf8"))!.featureName).toBe("Capture: a payment");
+
+    const res = await runLoam(p.workDir, "gherkin", "--json");
+    expect(res.code, res.out).toBe(0);
+    const rows = JSON.parse(res.stdout).files as Array<{ path: string; action: string; requirement: string }>;
+    expect(rows.find((r) => r.requirement === "Capture: a payment")).toEqual(
+      expect.objectContaining({ path: held, action: "kept", inFlight: ["FEAT-4"] }),
+    );
+    expect(existsSync(join(p.workDir, "features/loam/capture-a-payment-2.feature"))).toBe(false);
+  });
+
+  it("an architecture requirement of the same name is another requirement, and no conflict", async () => {
+    const files = twoFeatures(UA);
+    delete files["features/FEAT-2-decline/specs/payment-service/spec.md"];
+    files["features/FEAT-2-decline/specs/payment-service/arch.spec.md"] = `# payment-service — arch delta
+
+## ADDED Requirements
+
+### Requirement: ${UA}
+The service SHALL record every authorization once.
+
+#### Scenario: Duplicate delivery
+- **Given** an authorization
+- **When** it is delivered twice
+- **Then** exactly one authorization is recorded
+`;
+    const p = await bound(files);
+    expect((await runLoam(p.workDir, "gherkin", "FEAT-2")).code).toBe(0);
+    expect(existsSync(join(p.workDir, "features/loam/arch--мій-платіж.feature"))).toBe(true);
+
+    const res = await runLoam(p.workDir, "gherkin", "FEAT-3", "--json");
+    expect(res.code, res.out).toBe(0);
+    expect(JSON.parse(res.stdout).files).toEqual([expect.objectContaining({ path: UA_NEW, action: "written" })]);
   });
 });
 

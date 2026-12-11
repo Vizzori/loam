@@ -2699,7 +2699,12 @@ requirements, digests unchanged, and the same bytes grade current with no rewrit
 guards the writer too: a living-mode `loam gherkin` neither deletes NOR overwrites an in-flight
 file, even when a MODIFIED requirement's living emission collides with its filename — the file is
 reported as kept (`action: "kept"` under `--json`), because replacing it would silently revert the
-delta's wording mid-flight. An abandoned feature's tag names nothing active, so its files fall to
+delta's wording mid-flight. Both that exemption and `loam gherkin <FEAT>`'s `gherkin-conflict`
+find the in-flight file by the requirement it renders — its axis (`@architecture` or not) and its
+`Feature:` name — and not only under the file name the plan computes, which a loam upgrade, a move
+or rename by hand, or the `-2` collision counter can move. A living run keeps such a file under the name it has (`path`
+names it), writes nothing under the planned name, and deletes what sits there; a feature run
+refuses unless the planned name already holds its own file. An abandoned feature's tag names nothing active, so its files fall to
 `gherkin.orphaned` and regeneration removes them. Mid-flight, a MODIFIED requirement's reworded
 living scenarios do report `gherkin.missing` — the suite tests the delta's words while the living
 spec still promises the old ones; that is true, and archiving the feature clears it.

@@ -238,7 +238,7 @@ loam `0.2.0-alpha.22` · fleet `examples/docs` · service `payment-service` · b
 | an adopt session before it reads code | the `loam-adopt` page + the full brief | 84,525 | ~21,131 |
 | one code, median of 383 | `loam explain <code> --json` | 630 | ~158 |
 | one code, smallest / largest | `loam explain <code> --json` | 272 / 4,182 | ~68 / ~1,046 |
-| the whole code vocabulary | `loam explain --codes --json` | 282,139 | ~70,535 |
+| the whole code vocabulary | `loam explain --codes --json` | 282,250 | ~70,563 |
 
 | page | invocation | bytes | ~tokens | with `--no-fix-tables` | with `--fix-tables` |
 |---|---|---|---|---|---|
