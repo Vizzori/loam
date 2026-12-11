@@ -338,6 +338,16 @@ the `landscape` target, where the run used to grade nothing.
   spelling to use (`--touches a --touches b`; separate words for `explore`). Prose only:
   `invalid-option` and the exit code are unchanged.
 
+### Fixed — `delta.merge-refused` no longer blames the delta for a living project that does not parse
+
+- When two living `architecture/` documents declared one tag, a feature in flight whose delta adds
+  to a service's model got `delta.merge-refused` quoting only living files and ending "Fix the
+  delta, then re-run" and "Fix the delta as that says". The refusal now says that when every error
+  it quotes is in a living document and `landscape.invalid` reports the same, the living project is
+  fixed first, and its last sentence defers to the reason it quotes. The archive's `merge-failed`
+  refusal ends with the same sentence, and `loam explain delta.merge-refused` says the same. Prose
+  only.
+
 ## [0.2.0-alpha.22] - 2026-12-09
 
 Everything on `main` since `0.2.0-alpha.21`: three gaps in the acceptance chain that let a check

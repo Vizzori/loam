@@ -107,7 +107,9 @@ export function modelMergeRefusal(path: string, errors: readonly string[]): stri
     `other architecture/ documents — and no other service's model, so an addition fits only if every element ` +
     `it names is in that project (a kind, tag or color nothing there declares is refused before this, by name). ` +
     `Most often it is a reference to ANOTHER service's interior, which lives in that service's own model and is ` +
-    `not in this project — draw that call service to service on the map instead. Fix the delta, then re-run`
+    `not in this project — draw that call service to service on the map instead. Fix the delta, then re-run — ` +
+    `unless every error above is in a living architecture/ document and \`landscape.invalid\` says the same: then ` +
+    `the living project does not parse without this feature either, and no merge fits into it, so fix that first`
   );
 }
 

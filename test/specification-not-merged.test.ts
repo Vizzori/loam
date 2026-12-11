@@ -292,6 +292,24 @@ describe("a declaration in another architecture/ document", () => {
       await f.done();
     }
   });
+
+  it("a living project that does not parse on its own is named as the thing to fix first, not the delta", async () => {
+    // Two LIVING documents declare one tag: every feature in flight then gets
+    // `delta.merge-refused` quoting only living files, and its tail used to say
+    // "Fix the delta, then re-run" — sending the author to the one file that
+    // is not at fault.
+    const f = await exampleFleet([]);
+    try {
+      await writeFile(join(f.dir, "architecture/usecases/dup.likec4"), "specification {\n  tag platform\n}\n", "utf8");
+      const { findings } = await validateFeature(f.dir);
+      const refused = findings.find((x) => x.code === "delta.merge-refused");
+      expect(refused?.message, JSON.stringify(findings)).toContain("Duplicate tag 'platform'");
+      expect(refused?.message).toContain("landscape.invalid");
+      expect(refused?.message).toContain("fix that first");
+    } finally {
+      await f.done();
+    }
+  });
 });
 
 /** The merge itself: the refusal behind the gate, with the names as data. */
