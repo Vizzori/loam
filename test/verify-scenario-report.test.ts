@@ -86,6 +86,13 @@ describe("the loamScenarioReport answer sheet", () => {
     const record = parse(await readFile(join(p.docsDir, serviceRecord(SPLIT)), "utf8")) as Verification;
     const scenario = record.claims.filter((c) => c.kind === "scenario.tested");
     expect(scenario.every((c) => c.verdict === "unconfirmed")).toBe(true);
+    // The note names the status the runner gave, and no step: this shape
+    // carries none, and "failed at step 1" sent the author to a step the
+    // report never mentioned.
+    const failed = scenario.find((c) => c.note?.includes("SplitPaymentTest#acrossTwoPayees"));
+    expect(failed, JSON.stringify(scenario)).toBeDefined();
+    expect(failed!.note).toContain("reported 'failed'");
+    expect(failed!.note).not.toMatch(/at step \d/);
   });
 
   it("refuses a status that is neither passed nor failed", async () => {

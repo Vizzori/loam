@@ -3870,7 +3870,9 @@ own runner-neutral shape, chosen by its marker key:
 
 `digest` is the 16 lowercase hex of the `@loam-digest-…` tag `loam gherkin` stamped on the scenario.
 An entry carries no steps, so it is held to its `status` alone — the step-count check above is a
-property of the cucumber shape.
+property of the cucumber shape — and a `failed` entry's note names that status and no step
+(`reported 'failed' — the entry carries a status and no steps`): the report never said where it
+failed.
 `status` is `passed` or `failed` — nothing else. `test` is optional free text: the runner's own name
 for the run, used as the evidence string a reader follows. `loamScenarioReport: 1` is the format
 version this loam reads; any other value refuses rather than being partly understood.

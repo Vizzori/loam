@@ -213,6 +213,15 @@ added, and nothing was renamed or retired.
   front of its directory name, so nothing moves on upgrade. No code, flag, command or payload key
   was added.
 
+### Fixed — `loam verify --results` no longer names a step a runner-neutral report never carried
+
+- A `loamScenarioReport` entry with `status: "failed"` was recorded as `failed at step 1
+  (report.json: <test>)`, which sent the author to the first step of a scenario whose runner said
+  nothing about where it failed. The claim's `note` — in the record, in `unconfirmed[].note` of
+  `loam verify --json` and in the text view — now reads `reported 'failed' — the entry carries a
+  status and no steps (report.json: <test>)`. The verdict is still `unconfirmed`, and a cucumber
+  report's note still names the failing step. No code, flag or payload key was added.
+
 ## [0.2.0-alpha.22] - 2026-12-09
 
 Everything on `main` since `0.2.0-alpha.21`: three gaps in the acceptance chain that let a check

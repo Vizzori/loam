@@ -355,9 +355,19 @@ function sameShape(r: ReportScenario, expected: number | undefined): boolean {
   return !r.stepwise || expected === undefined || r.steps.length === expected;
 }
 
-/** Why a run did not pass, naming the step, hook or element status that says so. */
+/**
+ * Why a run did not pass, naming the step, hook or element status that says so.
+ *
+ * An entry with no step structure (loam's runner-neutral shape) is named by
+ * its status alone. Its one `steps` element is the status standing in for a
+ * step list (see `stepwise`), and reading it as one used to tell the author a
+ * scenario "failed at step 1" — a step number the report never carried, which
+ * sends them to the first Given of a scenario whose runner said nothing about
+ * where it failed.
+ */
 function reason(r: ReportScenario): string {
   if (r.steps.length === 0) return "no steps ran";
+  if (!r.stepwise) return `reported '${r.steps[0]}' — the entry carries a status and no steps`;
   const i = r.steps.findIndex((s) => s !== "passed" && s !== "skipped");
   if (i >= 0) return `${r.steps[i]} at step ${i + 1}`;
   if (r.steps.some((s) => s === "skipped")) return "skipped";
