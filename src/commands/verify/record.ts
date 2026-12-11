@@ -196,11 +196,23 @@ export async function record(
       ...(opts.results === undefined ? [] : ["--results answers only the scenario.tested claims"]),
       ...(opts.contractResults === undefined ? [] : ["--contract-results answers only the api.exposes claims"]),
     ].join(" and ");
+    // Name every channel that can still answer a leftover: a walk given only
+    // "--record" hand-wrote an api.exposes answer its contract run could have given.
+    const unused = [
+      ...(opts.contractResults === undefined && agentClaims.some((c) => c.kind === "api.exposes")
+        ? ["answer the api.exposes ones from a contract-test run with --contract-results <report.json>"]
+        : []),
+      ...(opts.results === undefined && agentClaims.some((c) => c.kind === "scenario.tested")
+        ? ["answer the scenario.tested ones from a cucumber run with --results <report.json>"]
+        : []),
+    ];
+    const remedy = [...unused, "record them with --record <answers.json> alongside"].join(", or ");
     return fail(
       json,
       "answers-mismatch",
       `${owns}; ${agentClaims.length} claim(s) have no answer: ` +
-        `${agentClaims.map((c) => c.id).join(", ")}. Record them with --record <answers.json> alongside.`,
+        `${agentClaims.map((c) => c.id).join(", ")}. ${remedy[0]!.toUpperCase()}${remedy.slice(1)}` +
+        " — a claim you cannot show yet is answered `unconfirmed` with a `note`.",
     );
   }
 

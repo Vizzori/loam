@@ -228,6 +228,14 @@ the `landscape` target, where the run used to grade nothing.
   (non-blocking)` listing `(<code>)`. Rendering only: `--json`, the refusal code and the exit
   code are unchanged.
 
+### Fixed — `verify`'s `answers-mismatch` refusal names every channel that can answer what is left
+
+- `--results` alone with an `api.exposes` claim left over (or `--contract-results` alone with a
+  `scenario.tested` one) was told only "Record them with --record <answers.json> alongside". The
+  refusal now names the other mechanical flag for the kind left over, then `--record`, and says
+  that a claim that cannot be shown yet is answered `unconfirmed` with a `note`. Prose only: the
+  code, the exit code and the leading "… answers only the … claims" are unchanged.
+
 ## [0.2.0-alpha.22] - 2026-12-09
 
 Everything on `main` since `0.2.0-alpha.21`: three gaps in the acceptance chain that let a check
