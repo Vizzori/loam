@@ -386,6 +386,16 @@ describe("a warning that gates `loam archive` is marked as one", () => {
     });
   });
 
+  it("says the same under --strict, where the run exits 1, without claiming validate passed", async () => {
+    await withProject(unwrittenIntent(), {}, async (p) => {
+      const res = await runLoam(p.workDir, "validate", "--feature", "FEAT-1", "--strict");
+      expect(res.code, res.out).toBe(1);
+      expect(res.stdout).toContain("1 warning above gates `loam archive`");
+      expect(res.stdout).toContain("fails validate only under --strict");
+      expect(res.stdout).not.toContain("exits 0");
+    });
+  });
+
   it("prints no gating line for a feature whose warnings are all advisory", async () => {
     await withProject(coherentFixture(), {}, async (p) => {
       const res = await runLoam(p.workDir, "validate", "--feature", "FEAT-1");

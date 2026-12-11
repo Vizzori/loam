@@ -2254,9 +2254,10 @@ the source for tests.
   living truth), `delta.changes-nothing` (a feature that would merge nothing at all must not report a
   merge), `capability.uncovered` (a promise nothing realizes would land and never be mentioned
   again) and `delta.element-pending` (the element it draws waits on another feature in flight) —
-  each a legal document whose merge would publish, destroy or claim something nobody chose.
-  Advisory warnings are printed with the plan and never block. `--approve` overrides the gating
-  issues only, and names each one it overrode. An operation that is missing from the provider's
+  each but the last a legal document whose merge would publish, destroy or claim something nobody
+  chose; the last is an ordering wait. Advisory warnings are printed with the plan and never block.
+  `--approve` overrides the gating issues only — every warning above but `delta.element-pending`,
+  which only the other feature's archive clears — and names each one it overrode. An operation that is missing from the provider's
   OpenAPI but defined by another feature still in flight is graded down to a warning
   (`spec-api.op-pending` / `c4-api.op-pending`) naming that feature — archive it first — because the
   fix is ordering, not authoring.

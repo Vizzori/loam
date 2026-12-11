@@ -266,7 +266,7 @@ export async function scopeSince(request: ScopeRequest): Promise<ScopeOutcome> {
   // the permission/capability/obligation vocabularies and the fleet ADRs all
   // live there, and every one of them is graded by the landscape target
   // rather than by any service. It is not the target's whole footprint —
-  // `fleetDocumentRoots` is.
+  // `drawsMap` and `fleetDocumentRoots` together are.
   const architecture = changed.filter((path) => inside(path, ARCHITECTURE_DIR));
   const roots = fleetDocumentRoots(docsDir);
   const rootConfig = repoPath(docsDir, rootProjectPath(docsDir));

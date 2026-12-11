@@ -221,15 +221,16 @@ function printTarget(t: TargetReport, show: (f: Finding) => boolean, explainable
     printFinding(f, explainable);
   }
   // A feature's warnings are not all alike: most are advisory, and some gate
-  // `loam archive` while `validate` exits 0 on them (issue.ts, `gatesArchive`).
+  // `loam archive` while `validate` passes them unless --strict (issue.ts,
+  // `gatesArchive`); the sentence below holds either way, as the report must.
   // Each such line is marked (`findingLine`), and the block says once what the
   // mark costs — a run that read green, then an archive that refused, was the
   // trap a real feature walk fell into, with only `--json`'s `gates` to warn it.
   const gating = t.kind === "feature" ? shown.filter(gatesAsWarning).length : 0;
   if (gating > 0) {
     console.log(
-      `  ${gating} warning${gating === 1 ? "" : "s"} above gate${gating === 1 ? "s" : ""} \`loam archive\` — validate exits 0 on a ` +
-        `warning, and the archive refuses until each is fixed; \`loam archive ${t.id} --dry-run\` says which ones \`--approve\` may override`,
+      `  ${gating} warning${gating === 1 ? "" : "s"} above gate${gating === 1 ? "s" : ""} \`loam archive\` — a warning fails validate only ` +
+        `under --strict, but the archive refuses until each is fixed; \`loam archive ${t.id} --dry-run\` says which ones \`--approve\` may override`,
     );
   }
 }

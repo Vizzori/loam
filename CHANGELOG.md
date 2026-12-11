@@ -19,15 +19,19 @@ that same walk are fixed (the sections after those).
 
 The six fixes added one stable code, `delta.element-pending`, and renamed or retired none. They
 added one payload value, an `element` reason in `loam dependencies --json`'s `edges[].reasons`,
-and no flag or command. The trap fixes added no code, flag, command or payload key.
+and no flag or command.
 
 The fixes from the Ukrainian walk add no code, flag, command or payload key. On the next
-`loam gherkin` they rename the generated `.feature` files of requirements whose names are written
-in a non-Latin script. `loam new --title` names a new feature directory by the same rule; a
-directory that exists keeps its name. `loam diff`'s `notCompared` gains values (the
-`loam diff` section); the key stays. `path` in `loam gherkin --json` can name a file under a name the run did
-not plan, and `deleted[]` one under a name it did or, from `loam gherkin <FEAT>`, a file another
-scope wrote (the file-under-any-name section).
+`loam gherkin` they rename the generated `.feature` files of requirements whose names hold a
+letter or sign the old rule rewrote or dropped (`й`, `ї`, `ё`, kana with dakuten, Devanagari
+vowel signs, Hangul, accented Greek); every other name, Latin or not, keeps its file.
+`loam new --title` names a new feature directory by the same rule; a directory that exists keeps
+its name. `loam diff`'s `notCompared` gains values (the `loam diff` section); the key stays.
+`path` in `loam gherkin --json` can name a file under a name the run did not plan, and
+`deleted[]` one under a name it did or, from `loam gherkin <FEAT>`, a file another scope wrote
+(the file-under-any-name section).
+
+The trap fixes added no code, flag, command or payload key.
 
 Exit codes and one refusal code move after upgrading. `loam validate --feature` and `--all` exit 0
 (`valid: true`) on a feature that only waits for another feature in flight to add an element it
@@ -418,8 +422,8 @@ the `landscape` target, where the run used to grade nothing.
   `landscape` in the `--json` `scope` is `true`, `targets` carries the `landscape` target, and
   the scope line ends ", plus the landscape". Every map error fails the run, and under `--strict` so
   does every map warning, including ones already at the base; `permissions.*`, `capability.*`,
-  `glossary.*`, `obligation.invalid`, `obligation.unapplied` and `agents.stale` still ride only a
-  change to their own files.
+  `glossary.*`, `obligation.invalid`, `obligation.unapplied`, `agents.stale` and
+  `docs.binary-behind` still ride only a change to their own files.
 
 ### Fixed — `usecase.flow-invalid` on a feature's flow says where an undeclared tag is declared
 
@@ -445,8 +449,9 @@ the `landscape` target, where the run used to grade nothing.
 
 - A re-run of `loam new <FEAT> --touches <svc>` to add a service to an existing feature was told
   only "already exists". The refusal now says `loam new` does not extend a feature and names the
-  documents the run would have written under it — each `specs/<svc>/` file and each capability's
-  `spec.md` — to write by hand, or, while nothing in the feature is worth keeping, to delete it and
+  documents the run would have written under it that the feature does not hold yet — each
+  `specs/<svc>/` file and each capability's `spec.md` — to write by hand (when it holds them all,
+  it says to edit them in place), or, while nothing in the feature is worth keeping, to delete it and
   scaffold once with every `--touches`, `--new-service` and `--capability`. For an archived
   feature it says to pick a new id, and that `loam unarchive <FEAT>` reopens it only by taking its
   merge back out of the living docs. Prose only: `already-exists` and the exit code are unchanged.

@@ -224,13 +224,15 @@ export function registerNew(program: Command): void {
           // After a recovery the refusal must SAY the repair happened: doctor
           // told the operator to re-run this exact command, and "already
           // exists" alone reads as the fix having failed.
-          const at = repoPath(docsDir, committed.existing?.dir ?? dir);
+          const existingDir = committed.existing?.dir ?? dir;
+          const at = repoPath(docsDir, existingDir);
+          const planned = Object.keys(files).map((rel) => ({ rel, held: existsSync(join(existingDir, rel)) }));
           return fail(
             json,
             "already-exists",
             `Feature '${featureId}' already exists at ${at}.` +
               (committed.recovered === null
-                ? alreadyExistsHint(featureId, at, committed.existing?.archived === true, Object.keys(files))
+                ? alreadyExistsHint(featureId, at, committed.existing?.archived === true, planned)
                 : ` (${sayRecovered(committed.recovered)} The scaffold is complete.)`),
           );
         }
@@ -295,12 +297,22 @@ function collect(value: string, previous: string[]): string[] {
  * What an `already-exists` refusal says next. `new` never extends a feature,
  * and a walk that re-ran it with `--touches` to add a service heard only
  * "already exists". An active feature gets the documents this run would have
- * written, to write by hand; an archived one is history — its id is reopened
- * with `unarchive`, never scaffolded over.
+ * written that it does not hold yet, to write by hand — naming one it already
+ * holds would send the author to overwrite their own spec; an archived one is
+ * history — its id is reopened with `unarchive`, never scaffolded over.
  */
-function alreadyExistsHint(featureId: string, at: string, archived: boolean, planned: readonly string[]): string {
+function alreadyExistsHint(
+  featureId: string,
+  at: string,
+  archived: boolean,
+  planned: readonly { rel: string; held: boolean }[],
+): string {
   if (archived) return ` It is archived: pick a new id — \`loam unarchive ${featureId}\` reopens it only by taking its merge back out of the living docs.`;
-  const owed = planned.filter((rel) => rel.startsWith("specs") || rel.startsWith("capabilities"));
+  const documents = planned.filter(({ rel }) => rel.startsWith("specs") || rel.startsWith("capabilities"));
+  const owed = documents.filter(({ held }) => !held).map(({ rel }) => rel);
+  if (documents.length > 0 && owed.length === 0) {
+    return " It already holds every document this run would write: edit them in place — `loam new` does not extend a feature.";
+  }
   const paths = owed.length === 0 ? `${at}/specs/<svc>/spec.md` : owed.map((rel) => `${at}/${rel.split("\\").join("/")}`).join(", ");
   return (
     ` \`loam new\` does not extend a feature: to add to it, write ${paths} by hand — or, while nothing in ${at} is ` +

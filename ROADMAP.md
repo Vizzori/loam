@@ -1090,7 +1090,7 @@ item gets promoted — it went from here to `## Now` and from there to
   it. If same-service conflicts become routine — the current trigger in [SCHEMA.md](SCHEMA.md) is
   weekly rather than monthly — evaluate that. Migration must
   preserve archive/undo, deterministic resolution, and readable plain files.
-- **Left open: what `loam diff --base` does not compare, and does not say it does not compare.**
+- **Left open: what `loam diff --base` does not compare.**
   Found 2026-12-11 walking one feature through loam in Ukrainian. The diff's documented scope (the
   `loam diff` entry of `loam instructions loam-codes`) is per service: the `services/<id>/`
   directory, `spec.md`'s living requirements, the OpenAPI operations, the AsyncAPI messages, and
@@ -1099,12 +1099,12 @@ item gets promoted — it went from here to `## Now` and from there to
   not the capability promises under `capabilities/`, not `arch.spec.md`'s requirements, not the
   fleet flows under `architecture/usecases/`, and not `schemas/`. Only two of those are recorded as
   deferred. `arch.spec.md` has a reason in `requirementsDiff` (two requirement namespaces double the
-  surface) and is the one entry of `notCompared`. `schemas/` is listed among the JSON Schema axis's
-  exclusions above. The other three are written down nowhere, and `notCompared` is how a reader
-  learns what a quiet diff means. Measured on a git copy of `examples/docs`: a branch that adds a
-  `checkoutWeb -> paymentService 'Calls authorizePayment'` edge carrying its `op`, a capability
-  requirement and an `arch.spec.md` requirement prints `no fleet-meaningful changes` and
-  `(not compared: arch.spec.md requirements)`, and exits 0.
+  surface) and was, when found, the one entry of `notCompared`. `schemas/` is listed among the
+  JSON Schema axis's exclusions above. The other three were written down nowhere, and `notCompared`
+  is how a reader learns what a quiet diff means. Measured on a git copy of `examples/docs` before
+  the first step below: a branch that adds a `checkoutWeb -> paymentService 'Calls authorizePayment'`
+  edge carrying its `op`, a capability requirement and an `arch.spec.md` requirement printed
+  `no fleet-meaningful changes` and `(not compared: arch.spec.md requirements)`, and exited 0.
   - **What it costs.** This is a reporting gap, not a gating one. The PR gate is
     `validate --all --base`, which grades the joins of the edges a branch writes ("The spine lens" in
     [SCHEMA.md](SCHEMA.md)), so a wrong new edge still fails there. What is lost is the review lens:
@@ -1137,7 +1137,8 @@ item gets promoted — it went from here to `## Now` and from there to
   and the cascade it follows, is in this file’s history (`git show 53c762a:ROADMAP.md`).
 
 - **Traps one feature walk left open (2026-12-11).** A team walking one feature from checkout-web
-  to payment-service through loam hit the traps below. The defects and the prose traps that fit the
+  to payment-service through loam (in Ukrainian — the walk that also left the `loam diff --base`
+  gap above open) hit the traps below. The defects and the prose traps that fit the
   frozen contract are fixed in this release's [Unreleased] entries; these need a new code, a new flag, a
   changed documented rule or an exit-code move, so each waits for a second fleet to name it:
   - **`api.response-ungoverned` is graded at service scope only** (`commands/validate/checks/requirements.ts`),
@@ -1145,8 +1146,11 @@ item gets promoted — it went from here to `## Now` and from there to
     warns after the archive. Predicting it on the feature target is a new feature-arm grade.
   - **A service repository reads whichever docs branch is checked out**, and nothing says which:
     `verify` and `gherkin` from a service repo on the wrong docs branch report a missing feature or
-    `gherkin.orphaned`, and `loam gherkin --service` there deletes that feature's committed
-    `.feature` files at exit 0 (printed, recoverable from git). Naming the docs branch and commit in those refusals is prose; reading a
+    `gherkin.orphaned`, `loam gherkin --service` there deletes that feature's committed
+    `.feature` files, and `loam gherkin <FEAT>` for another feature sharing one of its requirements
+    overwrites that feature's file under the planned name or deletes it under any other name — all
+    at exit 0 (printed, recoverable from git), because "in flight" is judged against the docs
+    checkout. Naming the docs branch and commit in those refusals is prose; reading a
     named docs ref is a flag. Beside it, `verify --service` records `docsCommit` as the docs HEAD
     even when the checklist came from uncommitted docs edits — a docs-side dirty marker is an
     additive key, and the done-check wording ("the docsCommit that checklist was derived from")

@@ -1049,6 +1049,30 @@ describe("--json contract and failures", () => {
     });
   });
 
+  it("an already-exists refusal names only the documents the feature does not hold yet", async () => {
+    // The hint listed every document the run planned, so an identical re-run
+    // was told to write by hand the spec the first run had already written.
+    const files = {
+      ...livingService("svc-a"),
+      ...livingService("svc-b"),
+      "features/FEAT-1-split/intent.md": "# mine\n",
+      "features/FEAT-1-split/specs/svc-a/spec.md": "# svc-a delta\n",
+    };
+    await withProject(files, async (p) => {
+      const adding = JSON.parse(
+        (await runLoam(p.workDir, "new", "FEAT-1", "--touches", "svc-a", "--touches", "svc-b", "--json")).stdout,
+      ).error;
+      expect(adding.code).toBe("already-exists");
+      expect(adding.message).toContain("features/FEAT-1-split/specs/svc-b/spec.md");
+      expect(adding.message).not.toContain("specs/svc-a/spec.md");
+      const again = JSON.parse((await runLoam(p.workDir, "new", "FEAT-1", "--touches", "svc-a", "--json")).stdout).error;
+      expect(again.code).toBe("already-exists");
+      expect(again.message).toContain("already holds every document");
+      expect(again.message).not.toContain("specs/svc-a/spec.md");
+      expect(again.message).not.toContain("<svc>");
+    });
+  });
+
   it("reports a bad id inside the envelope", async () => {
     await withProject({}, async (p) => {
       const res = await runLoam(p.workDir, "new", "nonsense", "--json");
