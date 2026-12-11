@@ -236,6 +236,15 @@ the `landscape` target, where the run used to grade nothing.
   that a claim that cannot be shown yet is answered `unconfirmed` with a `note`. Prose only: the
   code, the exit code and the leading "… answers only the … claims" are unchanged.
 
+### Fixed — a refused federated report path says whether the file is inside the repository
+
+- `verify --service` with `--results` or `--contract-results` refused `./build/reports/r.json` (a
+  file inside the repository, spelled with `./`) and `../outside/r.json` (a file that is outside)
+  with the same path-safety sentence, "must be a canonical relative file path". The refusal now
+  reads the path as the shell meant it and either gives the spelling it accepts ("pass it as
+  build/reports/r.json") or says the file is outside the repository the attestation binds to.
+  Prose only: the spellings accepted, `answers-unreadable` and the exit code are unchanged.
+
 ## [0.2.0-alpha.22] - 2026-12-09
 
 Everything on `main` since `0.2.0-alpha.21`: three gaps in the acceptance chain that let a check

@@ -333,6 +333,39 @@ describe("recording from a subdirectory of the service repo", () => {
     expect(JSON.parse(res.stdout).error.code).toBe("answers-unevidenced");
     expect(anyRecord(p)).toBe(false);
   });
+
+  it("a refused report path says whether the file is inside the repository, and how to spell it if so", async () => {
+    // A walk got the same path-safety sentence for `./build/reports/r.json` (a
+    // file inside the repo, spelled with ./) and for `../outside/r.json` (a file
+    // that really is outside), and could not tell which problem it had.
+    const p = await project();
+    const repo = await serviceRepo(p, SPLIT, "split-work");
+    await mkdir(join(repo, "build", "reports"), { recursive: true });
+    await writeFile(join(repo, "build", "reports", "r.json"), JSON.stringify(greenReport(), null, 2), "utf8");
+    await mkdir(join(repo, "..", "outside-reports"), { recursive: true });
+    await writeFile(join(repo, "..", "outside-reports", "r.json"), JSON.stringify(greenReport(), null, 2), "utf8");
+    const local = (await allClaims(p)).filter((c) => c.subject === SPLIT);
+    const file = await answersFile(repo, local.filter((c) => c.kind !== "scenario.tested"));
+    const run = async (report: string) => {
+      const res = await runLoam(
+        repo, "verify", FEAT, "--service", SPLIT, "--record", file, "--results", report, "--json",
+      );
+      expect(res.code).toBe(1);
+      const err = JSON.parse(res.stdout).error;
+      expect(err.code).toBe("answers-unreadable");
+      return err.message as string;
+    };
+
+    const inside = await run("./build/reports/r.json");
+    expect(inside).toContain("pass it as build/reports/r.json");
+    expect(inside).not.toContain("is outside");
+
+    const outside = await run("../outside-reports/r.json");
+    expect(outside).toContain("is outside");
+    expect(outside).not.toContain("pass it as");
+    expect(anyRecord(p)).toBe(false);
+  });
+
 });
 
 /* ------------------------------------------------------------------ */
