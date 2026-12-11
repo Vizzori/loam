@@ -80,6 +80,11 @@ export function issueFinding(i: Issue): Finding {
  * for the readers that file it — an `--approve` could not make the merge
  * succeed either way.
  *
+ * `schema.invalid` and `schema.remove-target-missing` are the document-contract
+ * axis's two of the same kinds: a whole-file copy of a document that is not a
+ * schema publishes a contract no validator loads, and a retirement of a schema
+ * that does not exist retires nothing whatever is approved.
+ *
  * `archive` refuses these under the same `not-coherent` envelope and spells
  * this verdict per issue as the additive `overridable` key, so a `--json`
  * consumer branches on data rather than on a code list.
@@ -95,6 +100,8 @@ const NEVER_OVERRIDABLE: ReadonlySet<IssueCode> = new Set<IssueCode>([
   "delta.specification-not-merged",
   "delta.merge-refused",
   "usecase.flow-unknown",
+  "schema.invalid",
+  "schema.remove-target-missing",
 ]);
 
 export function approveOverrides(i: Issue): boolean {
@@ -194,6 +201,19 @@ export type IssueCode =
   | "spec-event.message-pending"
   /** a delta's `Consumes:` line or tagged `consumes` edge names a message nothing would send after the merge — no service's contract as the merge leaves it, no #external element on the living map or in the delta; validate's living-side code, graded in feature scope so the archive cannot land the consumer it would report */
   | "spine.message-unproduced"
+  /* --- the document-contract axis: JSON Schemas under services/<svc>/schemas/, joined on `<service>/<name>` --- */
+  /** a schema document a feature brings (`specs/<svc>/schemas/<name>.schema.json`) that is not a schema in the draft it declares — not JSON, no supported `$schema` (2020-12, 2019-09, draft-07), a keyword of the wrong shape, a name off the grammar, a retirement carrying more than `x-loam-remove: true` — or a misnamed `.json` file beside them. validate's living-side code; never overridable, because the archive would copy a document the next `validate --all` refuses */
+  | "schema.invalid"
+  /** a schema document's root `$id` that another schema in the docs repo — as the merge would leave it — also declares; a `$ref` to that URI lands on whichever one a validator loaded first. validate's living-side code */
+  | "schema.id-duplicate"
+  /** a `$ref` that resolves to nothing inside the docs repo — in a schema this feature brings, or in a living schema this feature's replacement takes the target out of. validate's living-side code; loam never resolves a reference over the network */
+  | "schema.ref-unresolved"
+  /** a feature document `{ "x-loam-remove": true }` for a schema the service does not publish — the archive would remove nothing while reporting a retirement; `--approve` cannot make it exist */
+  | "schema.remove-target-missing"
+  /** the feature retires a schema the fleet would still name after the merge — an edge's `metadata { schema }` in `architecture/`, a living requirement's `Schemas:` line this feature does not remove, another schema's `$ref` — or one it could not rule out because the map or a spec file does not read */
+  | "schema.remove-consumed"
+  /** an edge's `metadata { schema }` or a requirement's `Schemas:` entry naming a `<service>/<name>` that no schema document defines — as the merge would leave the tree, at feature scope. validate's living-side code, graded in feature scope too */
+  | "spine.schema-undefined"
   /** a tagged edge's `publishes`/`consumes` key sits on an end that is infrastructure (a topic, queue or store, which neither publishes nor consumes) while a service sits at the other end — `publishes` binds the SOURCE and `consumes` the TARGET, so the key binds nothing and nothing grades it; an `#external` system at that end is an outside party and never raises it; validate's living-side code, graded in feature scope too. Warn: the drawing is legal, the link is lost */
   | "spine.message-unbound"
   /** W1 — an operation is called but no requirement governs it */

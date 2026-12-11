@@ -18,6 +18,7 @@ import {
   CAPABILITY_LINE_RE,
   REALIZES_LINE_RE,
   REQUIREMENT_ID_LINE_RE,
+  SCHEMAS_LINE_RE,
   type Requirement,
 } from "../spec.js";
 
@@ -45,6 +46,7 @@ const DIRECTIVE_PATTERNS: readonly RegExp[] = [
   /^\s*Publishes?:\s*(.+?)\s*$/i,
   /^\s*Consumes?:\s*(.+?)\s*$/i,
   /^\s*Requires?:\s*(.+?)\s*$/i,
+  SCHEMAS_LINE_RE,
 ];
 
 /** The canonical spelling of each directive — what a near miss is measured against. */
@@ -58,6 +60,7 @@ export const DIRECTIVE_NAMES: readonly string[] = [
   "Publishes",
   "Consumes",
   "Requires",
+  "Schemas",
 ];
 
 /** A body line that LOOKS like a directive: a short capitalised key, a colon, a value. */

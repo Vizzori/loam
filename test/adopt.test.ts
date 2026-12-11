@@ -84,6 +84,8 @@ describe("the work it hands over", () => {
       "usecases/<name>.likec4",
       "openapi.yaml",
       "asyncapi.yaml",
+      // Optional: the JSON documents the service publishes as contracts.
+      "schemas/<name>.schema.json",
       "adrs/",
       "runbook.md",
       "health.yaml",
@@ -943,7 +945,7 @@ describe("the orientation block the human view opens with", () => {
     expect(target(b, "landscape.likec4").action).toBe("edit");
     expect(owed(b)).toContain("landscape.likec4");
     const flowed = (await runLoam(p.workDir, "adopt")).out.replace(/\s+/g, " ");
-    expect(flowed).toContain("3 of the 10 artifacts below are required and not yet done");
+    expect(flowed).toContain("3 of the 11 artifacts below are required and not yet done");
   });
 
   it("says so plainly when nothing is owed, rather than printing a count of zero", async () => {
@@ -952,7 +954,7 @@ describe("the orientation block the human view opens with", () => {
     const p = await project(coherentFixture(), { service: SVC });
     expect(owed(await brief(p))).toEqual([]);
     const flowed = (await runLoam(p.workDir, "adopt")).out.replace(/\s+/g, " ");
-    expect(flowed).toContain("None of the 9 artifacts below is both required and outstanding");
+    expect(flowed).toContain("None of the 10 artifacts below is both required and outstanding");
   });
 
   it("decodes the table's own convention, capitals included", async () => {

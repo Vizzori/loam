@@ -160,6 +160,13 @@ ${QUOTED_TEXT_RULE}
      \`components.messages\`, and a \`Publishes:\`/\`Consumes:\` line on each
      requirement that names them. \`loam new\` scaffolds none — an event
      contract is genuinely optional
+   - \`specs/<svc>/schemas/<name>.schema.json\` — a JSON document the service
+     publishes as a contract: a CLI's \`--json\` output, a verdict or report
+     file, a job or config file. WHOLE FILES: a new name creates the living
+     schema, a living name replaces it byte for byte, and a document holding
+     exactly \`{ "x-loam-remove": true }\` retires it. A consumer names it
+     \`<svc>/<name>\` — a \`Schemas:\` line on its requirement, and
+     \`metadata { schema '<svc>/<name>' }\` on the edge the document travels
    - \`specs/<svc>/usecases/<name>.likec4\` — a flow INSIDE one service: a
      \`dynamic view\` over its containers, tagged \`#req-<Requirement-ID>\` with
      one of that service's requirements. Draw it over the interior this feature

@@ -79,6 +79,7 @@ docs/
     arch.spec.md                     living ARCHITECTURE requirements (outbox, retries, alerts; Covers:)  [authored]
     openapi.yaml                     API contract                        [adopt / authored]
     asyncapi.yaml                    async contract (AsyncAPI 3)         [adopt / authored]
+    schemas/<name>.schema.json       document contracts (JSON Schema 2020-12/2019-09/draft-07), one per file  [adopt / authored, opt-in]
     usecases/<name>.likec4           optional flows INSIDE this boundary — dynamic views over its containers, graded when tagged #req- (any .likec4 beside model.likec4 is read the same way)  [authored, opt-in]
     adrs/NNNN-*.md                   MADR decisions                      [adopt-seed / authored]
     runbook.md                       operational runbook                 [adopt-draft / authored]
@@ -92,6 +93,7 @@ docs/
     specs/<svc>/arch.spec.md         architectural requirement delta, same algebra  [authored]
     specs/<svc>/openapi.yaml         only the endpoints it adds/changes/removes  [authored]
     specs/<svc>/asyncapi.yaml        only the event slots it adds/changes/removes  [authored]
+    specs/<svc>/schemas/<name>.schema.json  a whole document contract it creates or replaces; `{ "x-loam-remove": true }` retires one  [authored]
     specs/<svc>/usecases/<name>.likec4  a flow INSIDE that service it brings — or, under the living file's name, replaces; holding only comments, retires  [authored]
     capabilities/<cap>/spec.md       capability delta, same requirement grammar  [authored]
     glossary/<term>.md               a word this feature brings with it; create-only  [authored]
@@ -862,6 +864,7 @@ committing. Archive snapshots survive any of this: a keyed (version 3 or 4) snap
 | Service identity | `services/<svc>/`, `loam.json.service` | LikeC4 element metadata and feature deltas | service id / `metadata { service }` |
 | Synchronous operation | LikeC4 edge `metadata { op }` | requirement `Operations:` and provider OpenAPI | exact `operationId` |
 | Asynchronous message | LikeC4 edge `publishes` / `consumes` | requirement `Publishes:` / `Consumes:` and AsyncAPI 3 operation/message | exact message id |
+| Document contract | `services/<svc>/schemas/<name>.schema.json` (JSON Schema) | LikeC4 edge `metadata { schema }` and requirement `Schemas:` | `<service>/<name>` — the owner's id and the file name before `.schema.json` |
 | Architecture coverage | arch requirement `Covers:` | C4 element/edge or `health.yaml` signal | element/edge id, `alert:<id>`, `sli:<id>` |
 | Authorization | requirement `Requires:` | `architecture/permissions.yaml` | `<subject>/<permission>` |
 | Architectural obligation | `#obl-<id>` on a fleet-map element, edge or deployment object, or on a fleet `dynamic view` (applied to the relationship behind each of its hops) | `architecture/obligations.yaml`; met by an arch requirement's `Covers:` | the declared obligation id, verbatim — letters, digits, `_` and `-` only |
@@ -893,6 +896,7 @@ direction.
 | Review order (`loam list --review-order`) | a plain edge is a call, so its source depends on its target; a `consumes` edge is a delivery, so its target depends on its source | the dependency is counted backwards |
 | Use-case hops (`dynamic view`) | each hop backed by a relationship drawn the same way | `usecase.step-unbacked`; a reply hop is written `<target> <- <source>` and is looked up under the call it answers |
 | `Covers:` edge entries | `a -> b` names the edges from `a` to `b` | `covers.unknown` |
+| The document spine, `metadata { schema }` | either way: the token names its owner, so nothing is read off the arrow. Draw it the way the document travels, writer `->` reader | the same grade — `spine.schema-undefined` is filed on the owner the token names |
 
 **Infrastructure** here is an element whose kind, or an ancestor's, is one of `database`, `queue`,
 `topic`, `cache` or `bucket`, and which stands for no service: a table nested in a `database` is
@@ -2061,7 +2065,123 @@ than a gap.** loam never validates that a payload schema is correct JSON Schema,
 correct anything: digests are content identity and every check joins on names. A fleet that wants
 payload validation runs an external validator (for example `@asyncapi/parser` in CI) over the same
 files, outside loam — no runtime dependency, and nothing in the lifecycle above depends on its
-verdict.
+verdict. A JSON document that is a contract in its own right, rather than a payload inside an
+AsyncAPI message, has an axis of its own, which does grade the schema's shape — the next section.
+
+### The document-contract axis (`schemas/<name>.schema.json`)
+
+Some contracts are neither a request nor a message: they are a JSON DOCUMENT one program writes and
+another reads. A CLI's `--json` output, a review verdict file, a job file a scheduler hands a
+runner, a configuration file a tool loads. The producer owns the shape, consumers build parsers
+against it, and a breaking edit hurts exactly as a removed operation does. This axis makes such a
+document a first-class contract, beside OpenAPI and AsyncAPI, with the same discipline: one file
+per contract in the publishing service's directory, one token the rest of the corpus joins on,
+whole-file deltas, and an archive that merges what the gate graded.
+
+**Where a schema lives.** `services/<svc>/schemas/<name>.schema.json`, flat, one JSON Schema per
+file. `<name>` is lowercase words joined by `-` or `.` (`review-verdict`, `job-config`). Discovery
+is the directory listing: there is no manifest. A `.json` file in `schemas/` not named
+`<name>.schema.json` is `schema.invalid`, so nothing that is not a contract hides there; a
+subdirectory or a non-JSON file is ignored. JSON only: a YAML schema is not read. `schemas/` is not
+an artifact that makes a directory a service — a service is still minted by `model.likec4`,
+`spec.md` and the other artifacts in the layout above.
+
+**Which drafts.** `$schema` is REQUIRED and names one of three: `https://json-schema.org/draft/2020-12/schema`,
+`https://json-schema.org/draft/2019-09/schema`, or `http://json-schema.org/draft-07/schema#` (`https`
+and a trailing `#` are accepted on each). A document without one, or naming draft-04 or draft-06,
+is `schema.invalid` and nothing else about it is graded: what a keyword means depends on the draft,
+so a document that does not say which is not a contract a consumer can compile. Beyond the draft,
+loam checks the SHAPE of every keyword it knows at every schema position — `type` names a JSON type,
+`required` lists names, `pattern` compiles, a schema position holds an object or a boolean, and
+array-form `items` is refused under 2020-12, where it is spelled `prefixItems`. This is a structural
+walk, not a meta-schema validation: loam carries no JSON Schema validator, because it adds no
+runtime dependency, and a keyword it does not know is left alone. A fleet that wants full
+meta-schema validation runs a validator over the same files in CI.
+
+**What `validate --service <id>` checks** (opt-in: a service that publishes none and names none is
+never graded here):
+
+| Code | Severity | When |
+|---|---|---|
+| `schema.invalid` | error | a document does not parse, is not an object, is misnamed, declares no draft loam reads, has a keyword of the wrong shape, or carries the feature-only `x-loam-remove` marker in the living tree |
+| `schema.id-duplicate` | error | two documents in the docs repo declare one root `$id` |
+| `schema.ref-unresolved` | error | a `$ref` resolves to nothing INSIDE the docs repo |
+| `spine.schema-undefined` | error | a `<service>/<name>` token names no published schema |
+| `schema.valid` | ok | every document in `schemas/` is clean; the message names the drafts read |
+
+**How a `$ref` resolves.** Inside the docs repo, never over the network. The reference is split at
+its first `#`. An empty URI part is the document itself. A URI that is absolute — written so, or
+made so by the document's absolute root `$id` — is looked up among the root `$id`s every published
+schema declares; when it is absolute AS WRITTEN and nothing declares it, it is unresolved, because a
+reference outside the docs repo is a contract the repo does not hold. Otherwise the URI is a file
+path relative to the referencing document, which must stay inside the docs repo and parse as JSON.
+The fragment is then a JSON Pointer (`#/$defs/finding`, percent-decoded, own members only) or a
+plain-name anchor (`$anchor`, `$dynamicAnchor`, or draft-07's `$id: "#name"`). Two things are
+deliberately not followed: a nested `$id` that changes the base URI partway down a document, and
+`$dynamicRef`/`$recursiveRef`, whose targets depend on the evaluation path. A document relying on
+either is graded on its literal references.
+
+**How the corpus names a schema.** By one token, `<service>/<name>` — the publishing service's id,
+then the file name without `.schema.json`, so `review-service/review-verdict` is
+`services/review-service/schemas/review-verdict.schema.json`. The owner is IN the token because the
+names a document contract wants (`config`, `report`, `job`) collide across services in a way an
+operationId or a namespaced message name does not, and because it makes every reference resolvable
+by reading one directory. `$id` is a different thing: it is what a `$ref` follows, chosen by the
+schema's author for validators, and loam never joins on it. The token appears in two places:
+
+- on the fleet map, on the edge the document travels: `metadata { schema 'review-service/review-verdict' }`;
+- in a requirement of the service that writes or reads it, a `Schemas:` line — `Schemas: review-service/review-verdict`,
+  a comma-separated list, in `spec.md` or `arch.spec.md` (`Schema:` reads the same, in any case).
+
+A token that names no published schema is `spine.schema-undefined` (error), with the nearest name or
+service when one is close. A requirement's line is graded on the service whose document carries it.
+An edge's token is graded on the owner the token names, when that is a fleet service — the HTTP
+spine's rule, where the provider sees every inbound link to its contract — and otherwise on the
+edge's source service, or its target when the source is no service.
+
+**How a feature changes a schema.** By whole files, the way a service's own flows travel and not the
+way an OpenAPI does: a JSON Schema has no slots a merge could walk, and a contract assembled from two
+authors' keywords is a contract neither wrote. Under `features/<FEAT>/specs/<svc>/schemas/`:
+
+- a name the service does not publish CREATES `services/<svc>/schemas/<name>.schema.json`;
+- a name it does publish REPLACES that file, byte for byte;
+- a document holding exactly `{ "x-loam-remove": true }` RETIRES it.
+
+`validate --feature` grades every delta against the tree the archive would leave — the living
+schemas with the feature's documents laid over them — so a document the gate passes is one the next
+`validate --all` passes:
+
+| Code | Severity | When |
+|---|---|---|
+| `schema.invalid` | error, never overridable | a delta document is not a schema the archive can copy, a retirement carries anything beside the marker, or a `.json` file is misnamed |
+| `schema.remove-target-missing` | error, never overridable | a retirement names a schema the service does not publish |
+| `schema.id-duplicate` | error | a created or replaced document's `$id` is declared by another schema the merge keeps |
+| `schema.ref-unresolved` | error | a delta's `$ref` resolves to nothing in the merged tree — or a replacement takes away what an UNTOUCHED schema `$ref`s |
+| `schema.remove-consumed` | error | a retired schema is still named after the merge: by an edge's `metadata { schema }`, a living requirement's `Schemas:` line the feature does not remove or rewrite, or another living schema's `$ref`. Fails closed: an unreadable map or spec counts as a consumer |
+| `spine.schema-undefined` | error | a requirement delta's `Schemas:` line or a tagged edge names a schema the merged tree would not publish |
+
+The two never-overridable codes are the ones where `--approve` could only make the archive write
+something wrong — a contract nothing can read, or a retirement that removes nothing. A schema-only
+service delta is a change in its own right: like a flow-only one, it owes no requirement, so an
+untouched `spec.md` beside it raises no `delta.no-requirements` and `loam status` does not ask for one.
+
+**What `archive` does.** It copies the bytes it graded — a creation or replacement is the feature's
+file verbatim, a retirement removes the living file — and prints one line per document
+(`schema: review-service/review-verdict — replaced services/review-service/schemas/review-verdict.schema.json`).
+The writes are in the same journaled plan as every other merge, so a failed commit rolls them back,
+and `unarchive` restores every byte through the archive's snapshot.
+
+**What the read commands print.** `loam show <svc>` lists the service's schemas (name, draft, `$id`;
+`--json` adds a `schemas` array of `{ name, path, valid, draft, id }`). `loam adopt` briefs
+`schemas/<name>.schema.json` as an optional artifact, never required — nothing on the map can prove
+a service owes one — with the grammar above and an example. `loam status` reports schema findings in
+its `checks` issues like every other coherence code; it has no artifact row per schema.
+
+**Not checked, and said so.** Whether a replacement is a BREAKING change — a field removed, a type
+narrowed, a property newly required — is not computed: two versions of a schema are compared as
+bytes, and the gate grades only that the new version is well-formed and that its references
+resolve. Nor does a replacement carry a baseline pin, so two features in flight replacing one schema
+are not detected as a conflict; the second archive overwrites the first. ROADMAP.md lists both.
 
 ### The authorization vocabulary (`architecture/permissions.yaml`)
 
