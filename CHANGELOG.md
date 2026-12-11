@@ -331,6 +331,13 @@ the `landscape` target, where the run used to grade nothing.
   feature it says to pick a new id, and that `loam unarchive <FEAT>` reopens it only by taking its
   merge back out of the living docs. Prose only: `already-exists` and the exit code are unchanged.
 
+### Fixed — a comma-separated service list is told to repeat the flag
+
+- `--touches a,b` and `--new-service a,b` (and `loam explore a,b`) were refused with the service-id
+  grammar alone, though each part was a legal id. When every part is, the refusal now adds the
+  spelling to use (`--touches a --touches b`; separate words for `explore`). Prose only:
+  `invalid-option` and the exit code are unchanged.
+
 ## [0.2.0-alpha.22] - 2026-12-09
 
 Everything on `main` since `0.2.0-alpha.21`: three gaps in the acceptance chain that let a check

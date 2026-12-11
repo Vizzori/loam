@@ -1031,6 +1031,19 @@ describe("--json contract and failures", () => {
     });
   });
 
+  it("a comma list of legal ids is told to repeat the flag, not lectured on the id grammar alone", async () => {
+    // A walk wrote `--touches checkout-web,payment-service` and was told only
+    // what a service id may contain — both halves of which were legal.
+    await withProject({ ...livingService("svc-a"), ...livingService("svc-b") }, async (p) => {
+      const res = await runLoam(p.workDir, "new", "FEAT-3", "--touches", "svc-a,svc-b", "--json");
+      expect(res.code).toBe(1);
+      const err = JSON.parse(res.stdout).error;
+      expect(err.code).toBe("invalid-option");
+      expect(err.message).toContain("--touches svc-a --touches svc-b");
+      expect(p.exists("features/FEAT-3")).toBe(false);
+    });
+  });
+
   it("reports a missing config inside the envelope", async () => {
     const bare = await makeTmpDir();
     const res = await runLoam(bare, "new", "FEAT-1", "--json");

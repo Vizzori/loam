@@ -213,10 +213,22 @@ export function parseServiceIds(
   const out: ServiceId[] = [];
   for (const raw of ids) {
     const parsed = parseServiceId(raw, label);
-    if (!parsed.ok) return parsed;
+    if (!parsed.ok) return { ok: false, problem: parsed.problem + listHint(raw, label) };
     out.push(parsed.id);
   }
   return { ok: true, ids: out };
+}
+
+/**
+ * `--touches a,b`, where every part is a legal id: the only thing wrong is how
+ * the list was spelled, and the grammar sentence alone never says so. A flag
+ * is repeated once per id; `explore`'s positional seeds are separate words.
+ */
+function listHint(raw: string, label: string): string {
+  const parts = raw.split(",").map((part) => part.trim());
+  if (parts.length < 2 || parts.some((part) => serviceIdProblem(part, label) !== null)) return "";
+  const spelled = label.startsWith("--") ? parts.map((part) => `${label} ${part}`).join(" ") : parts.join(" ");
+  return ` For several services, write ${spelled} — a list is not comma-separated.`;
 }
 
 /**
