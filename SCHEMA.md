@@ -2244,13 +2244,17 @@ the source for tests.
   `operationId` ↔ requirement `Operations:`). `loam archive` **blocks on the gating issues**.
   Severity and gating answer two different questions — severity says whether the *document* is valid
   (`validate` fails on errors), gating says whether the *merge* is safe — and they usually agree:
-  errors gate, warnings do not. Where they diverge, the finding says so (`gates` in `--json`); the
-  warn-that-gates set holds six codes today — `delta.requirement-not-merged` (the shape is legal
-  OpenSpec, but the merge would silently drop the requirement), `delta.baseline-missing` and
-  `openapi.baseline-missing` (an unpinned delta is the silent-rollback shape — the baseline bullets
-  below), `scaffold.placeholder` and `intent.empty` (an unedited scaffold must not become living
-  truth), and `delta.changes-nothing` (a feature that would merge nothing at all must not report a
-  merge) — each a legal document whose merge would publish, destroy or claim something nobody chose.
+  errors gate, warnings do not. Where they diverge, the finding says so (`gates` in `--json`, and
+  `(<code> · gates archive)` on the text line); the warn-that-gates set holds eleven codes today —
+  `delta.requirement-not-merged` (the shape is legal OpenSpec, but the merge would silently drop the
+  requirement), `delta.baseline-missing`, `openapi.baseline-missing` and `asyncapi.baseline-missing`
+  (an unpinned delta is the silent-rollback shape — the baseline bullets below),
+  `openapi.op-revived` and `asyncapi.slot-revived` (the merge would bring back what an archived
+  feature retired), `scaffold.placeholder` and `intent.empty` (an unedited scaffold must not become
+  living truth), `delta.changes-nothing` (a feature that would merge nothing at all must not report a
+  merge), `capability.uncovered` (a promise nothing realizes would land and never be mentioned
+  again) and `delta.element-pending` (the element it draws waits on another feature in flight) —
+  each a legal document whose merge would publish, destroy or claim something nobody chose.
   Advisory warnings are printed with the plan and never block. `--approve` overrides the gating
   issues only, and names each one it overrode. An operation that is missing from the provider's
   OpenAPI but defined by another feature still in flight is graded down to a warning
