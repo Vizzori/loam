@@ -1090,6 +1090,38 @@ item gets promoted — it went from here to `## Now` and from there to
   it. If same-service conflicts become routine — the current trigger in [SCHEMA.md](SCHEMA.md) is
   weekly rather than monthly — evaluate that. Migration must
   preserve archive/undo, deterministic resolution, and readable plain files.
+- **Left open: what `loam diff --base` does not compare, and does not say it does not compare.**
+  Found 2026-12-11 walking one feature through loam in Ukrainian. The diff's documented scope (the
+  `loam diff` entry of `loam instructions loam-codes`) is per service: the `services/<id>/`
+  directory, `spec.md`'s living requirements, the OpenAPI operations, the AsyncAPI messages, and
+  another service's requirement naming one of them. It reads nothing else as a change: not the edges
+  of the `architecture/` project (a new call with its `metadata { op }`, a new publish or consume),
+  not the capability promises under `capabilities/`, not `arch.spec.md`'s requirements, not the
+  fleet flows under `architecture/usecases/`, and not `schemas/`. Only two of those are recorded as
+  deferred. `arch.spec.md` has a reason in `requirementsDiff` (two requirement namespaces double the
+  surface) and is the one entry of `notCompared`. `schemas/` is listed among the JSON Schema axis's
+  exclusions above. The other three are written down nowhere, and `notCompared` is how a reader
+  learns what a quiet diff means. Measured on a git copy of `examples/docs`: a branch that adds a
+  `checkoutWeb -> paymentService 'Calls authorizePayment'` edge carrying its `op`, a capability
+  requirement and an `arch.spec.md` requirement prints `no fleet-meaningful changes` and
+  `(not compared: arch.spec.md requirements)`, and exits 0.
+  - **What it costs.** This is a reporting gap, not a gating one. The PR gate is
+    `validate --all --base`, which grades the joins of the edges a branch writes ("The spine lens" in
+    [SCHEMA.md](SCHEMA.md)), so a wrong new edge still fails there. What is lost is the review lens:
+    a docs-repo PR that only redraws the fleet or adds promises reads to its reviewer as one that
+    changed nothing.
+  - **The decision, not built.** The first step is to make the silence honest: `notCompared` names
+    every family above. That is an additive change to the values of an existing `--json` key and
+    owes a CHANGELOG line. Comparing any of them is separate work, and each is a family of new stable
+    `diff.*` codes:
+    - edges added and removed over the `architecture/` project, keyed the way the spine join keys
+      them;
+    - capability requirements, keyed like `spec.md`'s;
+    - `arch.spec.md`'s inventory, which the deferral above already reasons about;
+    - fleet flows by view id.
+    Each one waits for a reviewer who missed such a change because `loam diff` was quiet, or a
+    pilot asking for it. Until then the gate covers correctness, and the honest `notCompared`
+    covers the reader.
 - **Authored business axis — PROMOTED 2026-08-27, and landed in full; see
   [Recently landed](#recently-landed).** The gate asked for evidence of authorship: analyst edits
   appearing in `services/*/spec.md` history, or capability-level requirements accumulating as prose
