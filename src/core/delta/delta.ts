@@ -48,7 +48,7 @@ import { featureUseCasesDir, livingCapabilityPaths } from "../repo/authored/path
 
 import type { FlowPromises } from "../usecases/delta/claims.js";
 import { featureFlowCoverage } from "./flows/coverage.js";
-import { unreadWhy } from "./flows/unread.js";
+import { flowTagHint, unreadWhy } from "./flows/unread.js";
 import { changedPromiseFlowIssues } from "../usecases/delta/modified.js";
 import type { ServiceDeltaPair } from "../usecases/delta/service/ids.js";
 import { enumeratedServiceIds, locateServicePaths } from "../repo/service-target.js";
@@ -243,7 +243,7 @@ export async function deltaShapeIssues(
         `this feature's flows could not be graded against the map its own merge would leave behind, so the archive ` +
         `would land an architecture/ nothing has checked. The corpus is the feature's usecases/ AND the living ` +
         `architecture/ documents they are drawn over, so the fault may be in either — each message names its file. ` +
-        `${kept.errors.length} problem(s): ${kept.errors.join("; ")}`,
+        `${kept.errors.length} problem(s): ${kept.errors.join("; ")}${flowTagHint(kept.errors)}`,
     });
   }
   // And the flows that DID read, graded as `validate --all` grades them once

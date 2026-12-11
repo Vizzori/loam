@@ -125,6 +125,11 @@ function flowInvalidFinding(scope: ServiceUseCaseScope, errors: readonly LikeC4E
 /** `Could not resolve reference to Tag named '#req-PAY-AUTH'.` — measured at the 1.59.2 pin. */
 const UNDECLARED_TAG = /reference to Tag named '#?([\w.-]+)'/;
 
+/** The tag an undeclared-tag parse error names, read the one way both arms read it — the feature arm's is `core/delta/flows/unread.ts`. */
+export function undeclaredTag(message: string): string | undefined {
+  return UNDECLARED_TAG.exec(message)?.[1];
+}
+
 /**
  * The one line an undeclared RESERVED tag earns.
  *

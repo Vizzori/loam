@@ -301,6 +301,17 @@ the `landscape` target, where the run used to grade nothing.
   `glossary.*`, `obligation.invalid`, `obligation.unapplied` and `agents.stale` still ride only a
   change to their own files.
 
+### Fixed — `usecase.flow-invalid` on a feature's flow says where an undeclared tag is declared
+
+- A flow in `features/<FEAT>/usecases/` carrying a tag no specification declares failed with
+  LikeC4's bare "Could not resolve reference to Tag named …". The message now names the first such
+  tag and says where its declaration belongs: `architecture/landscape.likec4`'s `specification`, in
+  the same change — one in the feature's `delta.likec4` never reaches its flows, and the archive
+  does not merge it. `capability.uncovered`'s "write the flow" remedy (declare each tag the map
+  lacks; a second declaration is a duplicate) and `loam explain usecase.flow-invalid` say the same.
+  A service flow under `specs/<svc>/usecases/` reads as before. Prose only: the code and the exit
+  code are unchanged.
+
 ## [0.2.0-alpha.22] - 2026-12-09
 
 Everything on `main` since `0.2.0-alpha.21`: three gaps in the acceptance chain that let a check

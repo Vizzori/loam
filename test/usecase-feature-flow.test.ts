@@ -377,6 +377,22 @@ describe("a feature-local flow covers the promise the same feature adds", () => 
     expect(found[0]!.message).not.toContain("Could not resolve reference");
   });
 
+  it("an undeclared tag on a feature's flow says where the declaration goes — in the message the archive prints", async () => {
+    // A walk got the bare "Could not resolve reference to Tag named '#cap-checkout'"
+    // and had to find out that the tag goes in the LIVING map's specification,
+    // in the same change: delta.likec4's specification is never merged.
+    const p = await project(
+      withPromise({ [`${FEAT_DIR}/usecases/checkout.likec4`]: flow(LIVING_HOP, ["cap-checkout", "req-CHK-UNDECLARED"]) }),
+    );
+    const refused = await runLoam(p.workDir, "archive", FEAT, "--json");
+    expect(refused.code, refused.out).toBe(1);
+    const [invalid] = issuesOf(refused.stdout, "usecase.flow-invalid");
+    expect(invalid?.message).toContain("Could not resolve reference");
+    expect(invalid?.message).toContain("declare `tag req-CHK-UNDECLARED`");
+    expect(invalid?.message).toContain("architecture/landscape.likec4");
+    expect(invalid?.message).toContain("delta.likec4");
+  });
+
   it("when the C4 merge was refused, says so in one clause instead of repeating the refusal", async () => {
     const p = await project(
       withPromise({
