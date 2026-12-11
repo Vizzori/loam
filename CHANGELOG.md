@@ -171,8 +171,8 @@ added, and nothing was renamed or retired.
 ### Fixed — `validate --all --base` grades a branch that changed only `capabilities/`, `glossary/` or `AGENTS.md`
 
 No code, flag, path or payload key was added, changed or retired; the unscoped `validate --all` is
-unchanged. On such a branch `scope.landscape` in `--json` is now `true` and `targets` carries the
-`landscape` target, where the run used to grade nothing.
+unchanged. On such a branch `landscape` in the `--json` `scope` is now `true` and `targets` carries
+the `landscape` target, where the run used to grade nothing.
 
 - **A branch that changed only the capability tree, the glossary or `AGENTS.md` puts the landscape
   in scope.** The landscape target grades all three as well as `architecture/`, but only an
