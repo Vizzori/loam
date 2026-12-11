@@ -245,6 +245,15 @@ the `landscape` target, where the run used to grade nothing.
   build/reports/r.json") or says the file is outside the repository the attestation binds to.
   Prose only: the spellings accepted, `answers-unreadable` and the exit code are unchanged.
 
+### Fixed — `verify --service --record` from a subdirectory says which base each flag reads
+
+- With `--service`, `--record` resolves against the working directory and `--results` /
+  `--contract-results` against the service repository's root, so from a subdirectory one spelling
+  resolved for the report and failed for the answer set with a bare ENOENT. When the answer set is
+  missing at the working-directory reading and exists at the repo-root one, the refusal now names
+  both bases and the spelling to pass. Prose only: `answers-unreadable` and the exit code are
+  unchanged, and `--record` still resolves against the working directory.
+
 ## [0.2.0-alpha.22] - 2026-12-09
 
 Everything on `main` since `0.2.0-alpha.21`: three gaps in the acceptance chain that let a check

@@ -366,6 +366,27 @@ describe("recording from a subdirectory of the service repo", () => {
     expect(anyRecord(p)).toBe(false);
   });
 
+  it("an answer set missing under the cwd but present at the repo root names the two bases", async () => {
+    // From a subdirectory a walk spelled both files from the repo root:
+    // --results resolved, --record said only ENOENT.
+    const p = await project();
+    const repo = await serviceRepo(p, SPLIT, "split-work");
+    const deep = join(repo, "src");
+    await mkdir(deep, { recursive: true });
+    await writeFile(join(repo, "report.json"), JSON.stringify(greenReport(), null, 2), "utf8");
+    const local = (await allClaims(p)).filter((c) => c.subject === SPLIT);
+    await answersFile(repo, local.filter((c) => c.kind !== "scenario.tested"), "proof.ts:2", "answers.json");
+
+    const res = await runLoam(
+      deep, "verify", FEAT, "--service", SPLIT, "--record", "answers.json", "--results", "report.json", "--json",
+    );
+    expect(res.code).toBe(1);
+    const err = JSON.parse(res.stdout).error;
+    expect(err.code).toBe("answers-unreadable");
+    expect(err.message).toContain("--record resolves against the working directory");
+    expect(err.message).toContain("pass it as ../answers.json");
+    expect(anyRecord(p)).toBe(false);
+  });
 });
 
 /* ------------------------------------------------------------------ */

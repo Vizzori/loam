@@ -7,8 +7,9 @@
  * erase every other service's commit-bound attestation, invisibly, because what
  * replaces it is a well-formed and plausible record.
  */
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { relative, resolve, sep } from "node:path";
 import { fail, repoPath } from "../../core/envelope/json.js";
 import { today } from "../../core/provenance/stamp.js";
 import { runnerAnswers } from "../../core/results.js";
@@ -185,10 +186,20 @@ export async function record(
       // the repository being attested. Nothing on the record points at it.
       raw = JSON.parse(await readFile(resolve(process.cwd(), opts.record), "utf8"));
     } catch (err) {
+      // Spelled from the repo root, as --results is, from a subdirectory: say
+      // which base each flag reads, since a walk tripped on exactly that.
+      const missing = (err as NodeJS.ErrnoException).code === "ENOENT";
+      const atRoot = service === undefined || !missing ? undefined : resolve(repoDir, opts.record);
+      const bases =
+        atRoot !== undefined && atRoot !== resolve(process.cwd(), opts.record) && existsSync(atRoot)
+          ? ` — --record resolves against the working directory (${process.cwd()}), --results and ` +
+            `--contract-results against the repo root (${repoDir}); pass it as ` +
+            relative(process.cwd(), atRoot).split(sep).join("/")
+          : "";
       return fail(
         json,
         "answers-unreadable",
-        `Cannot read ${opts.record}: ${err instanceof Error ? err.message : String(err)}`,
+        `Cannot read ${opts.record}: ${err instanceof Error ? err.message : String(err)}${bases}`,
       );
     }
   } else if (agentClaims.length > 0 && (opts.results !== undefined || opts.contractResults !== undefined)) {
