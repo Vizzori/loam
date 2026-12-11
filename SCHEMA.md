@@ -2560,7 +2560,9 @@ because tests live with the code they gate. The output root is `<gherkinDir>/loa
 `gherkinDir` is an optional `loam.json` fact (default `features`, the cucumber convention; a
 non-string refuses the config like a malformed `docsDir`). The `loam/` subdirectory is loam's own
 derived space, and the ownership rule is absolute both ways: regenerating a scope rewrites that
-scope's files and deletes its orphans (reported), and loam never writes or deletes a byte outside
+scope's files and deletes its orphans (reported) — from a feature run, also an older copy of a
+requirement it writes, under another name and held by no feature in flight — and loam never
+writes or deletes a byte outside
 `loam/` — step definitions and hand-written features live outside it, untouched. An emission with
 nothing to emit creates nothing: an empty `loam/` would read as a whole suite gone missing.
 
@@ -2699,7 +2701,14 @@ requirements, digests unchanged, and the same bytes grade current with no rewrit
 guards the writer too: a living-mode `loam gherkin` neither deletes NOR overwrites an in-flight
 file, even when a MODIFIED requirement's living emission collides with its filename — the file is
 reported as kept (`action: "kept"` under `--json`), because replacing it would silently revert the
-delta's wording mid-flight. An abandoned feature's tag names nothing active, so its files fall to
+delta's wording mid-flight. Both that exemption and `loam gherkin <FEAT>`'s `gherkin-conflict`
+find the in-flight file by the requirement it renders — its axis (`@architecture` or not) and its
+`Feature:` name — and not only under the file name the plan computes, which a loam upgrade, a move
+or rename by hand, or the `-2` collision counter can move. A living run keeps such a file under the name it has (`path`
+names it), writes nothing under the planned name, and deletes what sits there; a feature run
+refuses unless the planned name already holds its own file. A feature run also deletes a stamped
+file for a requirement it writes when that file sits under another name and no feature in flight
+holds it, as it replaces one under the same name. An abandoned feature's tag names nothing active, so its files fall to
 `gherkin.orphaned` and regeneration removes them. Mid-flight, a MODIFIED requirement's reworded
 living scenarios do report `gherkin.missing` — the suite tests the delta's words while the living
 spec still promises the old ones; that is true, and archiving the feature clears it.
@@ -3870,7 +3879,9 @@ own runner-neutral shape, chosen by its marker key:
 
 `digest` is the 16 lowercase hex of the `@loam-digest-…` tag `loam gherkin` stamped on the scenario.
 An entry carries no steps, so it is held to its `status` alone — the step-count check above is a
-property of the cucumber shape.
+property of the cucumber shape — and a `failed` entry's note names that status and no step
+(`reported 'failed' — the entry carries a status and no steps`): the report never said where it
+failed.
 `status` is `passed` or `failed` — nothing else. `test` is optional free text: the runner's own name
 for the run, used as the evidence string a reader follows. `loamScenarioReport: 1` is the format
 version this loam reads; any other value refuses rather than being partly understood.

@@ -43,6 +43,29 @@ export interface FeatureSegments {
   scenarios: Array<StampedScenario & { lines: string[] }>;
 }
 
+/**
+ * The spec axis a stamped file renders. `./emit.ts` tags every arch-axis file
+ * `@architecture` and no business one, so the tag is the axis. It is one
+ * function because two readers pair it with the `Feature:` name to say which
+ * requirement a file renders, whatever the file is called: the staleness
+ * checks and `loam gherkin`'s in-flight guards. If they read the axis
+ * differently, a file would count as one requirement's for one reader and
+ * another's for the other.
+ */
+export function stampedAxis(file: StampedFeature): "business" | "arch" {
+  return file.tags.includes("architecture") ? "arch" : "business";
+}
+
+/**
+ * A requirement as both readers key it: its axis and its name, the pair the
+ * emitter derives a file name from and no rename of the file moves. The plan
+ * side passes `axisLabel` and the requirement's name; the disk side passes
+ * {@link stampedAxis} and the `Feature:` line.
+ */
+export function requirementKey(axis: "business" | "arch", name: string): string {
+  return `${axis}\n${name}`;
+}
+
 const SCENARIO_RE = /^\s*Scenario(?: Outline)?:\s*(.*)$/;
 const FEATURE_RE = /^\s*Feature:\s*(.*)$/;
 

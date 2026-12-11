@@ -16,7 +16,13 @@
  * archives, and is reported as kept. A FEATURE run cannot keep — the file it
  * wants holds one feature's delta — so when the file it would write belongs to
  * a different feature still in flight, the whole run refuses (`gherkin-conflict`)
- * and names the owner rather than reverting it.
+ * and names the owner rather than reverting it. Either way the in-flight file
+ * is found by the requirement it renders, not only under the name the plan
+ * computes: a living run writes no second file beside it, and the refusal
+ * names it under whatever name it has. A feature run likewise deletes a file
+ * for a requirement it writes when that file sits under another name and no
+ * feature in flight holds it, which is what it replaces when the names agree
+ * (./reconcile.ts says why).
  *
  * It refuses to run anywhere but the service's own repo — vouch's discipline,
  * for vouch's reason: the output lands in the repo loam is standing in, and
@@ -225,10 +231,13 @@ export function registerGherkin(program: Command): void {
         const detail = conflicts
           .map((c) => `${rel(c.path)} is @${c.owners.join(" @")} (requirement '${c.requirement.name}')`)
           .join("; ");
+        // Two requirements can be refused on ONE file (a `-2` numbered
+        // differently in two scopes), so the count is of distinct files.
+        const files = new Set(conflicts.map((c) => c.path)).size;
         const message =
-          `Cannot emit gherkin for ${scope.featureId}: ${conflicts.length} file(s) belong to another feature still in flight — ${detail}. ` +
-          `A .feature file carries one feature's delta; overwriting would revert that feature's wording and destroy the digest stamps \`loam verify --results\` matches on. ` +
-          `Archive (or abandon) the owning feature first, or rename the requirement in ${scope.featureId}'s delta so the two stop sharing a file name.`;
+          `Cannot emit gherkin for ${scope.featureId}: ${files} file(s) belong to another feature still in flight — ${detail}. ` +
+          `A requirement's .feature file carries one feature's delta: overwriting it would revert that feature's wording and destroy the digest stamps \`loam verify --results\` matches on, and writing a second file beside it would have the runner test the requirement twice. ` +
+          `Archive (or abandon) the owning feature first, or rename the requirement in ${scope.featureId}'s delta so the two stop sharing it and its file.`;
         if (json) {
           emitJsonError("gherkin-conflict", message, {
             conflicts: conflicts.map((c) => ({
@@ -321,7 +330,7 @@ export function registerGherkin(program: Command): void {
         dryRun,
         activeIds,
         writes: writes.length,
-        orphans: orphans.map((o) => o.path),
+        orphans,
       });
     });
 }

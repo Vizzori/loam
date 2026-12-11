@@ -109,6 +109,32 @@ describe("directory naming", () => {
     });
   });
 
+  it("keeps a non-Latin title's letters in the directory name", async () => {
+    // `[a-z0-9]` used to drop every letter of a Cyrillic title, so the
+    // directory was the bare id with no word of the title in it — silently.
+    await withProject({}, async (p) => {
+      const res = await runLoam(p.workDir, "new", "FEAT-130", "--title", "Мій платіж", "--json");
+      expect(res.code, res.out).toBe(0);
+      expect(p.exists("features/FEAT-130-мій-платіж/intent.md")).toBe(true);
+      expect(p.exists("features/FEAT-130/intent.md")).toBe(false);
+      // Every reader finds it by the id prefix: status names the directory.
+      const status = await runLoam(p.workDir, "status", "FEAT-130", "--json");
+      expect(status.code, status.out).toBe(0);
+      expect(JSON.parse(status.stdout).feature.dirName).toBe("FEAT-130-мій-платіж");
+    });
+  });
+
+  it("names a directory by the same rule as a generated .feature file", async () => {
+    // One rule for both writers: Latin accents fold instead of cutting the
+    // word at the accent (`facturaci-n`), and other scripts keep their marks.
+    await withProject({}, async (p) => {
+      await runLoam(p.workDir, "new", "FEAT-4", "--title", "Facturación diferida");
+      expect(p.exists("features/FEAT-4-facturacion-diferida/intent.md")).toBe(true);
+      await runLoam(p.workDir, "new", "FEAT-5", "--title", "Їжак і йогурт");
+      expect(p.exists("features/FEAT-5-їжак-і-йогурт/intent.md")).toBe(true);
+    });
+  });
+
   it("uses the bare id when there is no usable slug", async () => {
     await withProject({}, async (p) => {
       await runLoam(p.workDir, "new", "FEAT-2");
