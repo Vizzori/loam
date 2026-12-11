@@ -220,6 +220,23 @@ function printTarget(t: TargetReport, show: (f: Finding) => boolean, explainable
     }
     printFinding(f, explainable);
   }
+  // A feature's warnings are not all alike: most are advisory, and some gate
+  // `loam archive` while `validate` exits 0 on them (issue.ts, `gatesArchive`).
+  // Each such line is marked (`findingLine`), and the block says once what the
+  // mark costs — a run that read green, then an archive that refused, was the
+  // trap a real feature walk fell into, with only `--json`'s `gates` to warn it.
+  const gating = t.kind === "feature" ? shown.filter(gatesAsWarning).length : 0;
+  if (gating > 0) {
+    console.log(
+      `  ${gating} warning${gating === 1 ? "" : "s"} above gate${gating === 1 ? "s" : ""} \`loam archive\` — validate exits 0 on a ` +
+        `warning, and the archive refuses until each is fixed; \`loam archive ${t.id} --dry-run\` says which ones \`--approve\` may override`,
+    );
+  }
+}
+
+/** A warning the archive refuses on — severity and gating answer different questions (issue.ts). */
+function gatesAsWarning(f: Finding): boolean {
+  return f.severity === "warn" && f.gates === true;
 }
 
 /** A finding's line and its evidence. */
@@ -244,6 +261,15 @@ function findingLine(f: Finding, explainable: ReadonlySet<string>): string {
   // several hundred ✓ lines and two warnings, and a code appended to every
   // one of them would cost exactly the signal the exceptions carry — there
   // is nothing to look up about a check that passed.
-  const code = f.severity !== "ok" && explainable.has(f.code) ? `  (${f.code})` : "";
+  //
+  // A warning that gates the archive carries that beside its code: the glyph
+  // is the severity's, and severity says nothing about the merge.
+  const gate = gatesAsWarning(f) ? "gates archive" : "";
+  const code =
+    f.severity !== "ok" && explainable.has(f.code)
+      ? `  (${f.code}${gate === "" ? "" : ` · ${gate}`})`
+      : gate === ""
+        ? ""
+        : `  (${gate})`;
   return `${" ".repeat(hint.indent ?? 0)}${marker}${f.message}${code}`;
 }

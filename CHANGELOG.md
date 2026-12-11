@@ -207,6 +207,17 @@ unchanged. On such a branch `scope.landscape` in `--json` is now `true` and `tar
   read as the reason, and repeated a finding printed right beside it. The cause is now one clause
   that points at that finding (`usecase.flow-invalid`, or the merge refusal). Prose only.
 
+### Fixed — a warning that gates `loam archive` is marked as one in `loam validate`'s text report
+
+- `validate` exits 0 on a warning, and a warning that gates the archive (`intent.empty`,
+  `capability.uncovered`, `delta.baseline-missing`, …) printed with the same ⚠ as an advisory one,
+  so a run read green and the archive then refused. Such a line now reads
+  `(<code> · gates archive)`, and a feature's block ends with one line counting them and naming
+  `loam archive <FEAT> --dry-run`. Rendering only: `--json` (which carries `gates`), the
+  counts and the exit code are unchanged. A text line that ended `(intent.empty)` now ends
+  `(intent.empty · gates archive)`: a script reading the text report should match the code inside
+  the parenthesis, or read `--json`.
+
 ## [0.2.0-alpha.22] - 2026-12-09
 
 Everything on `main` since `0.2.0-alpha.21`: three gaps in the acceptance chain that let a check

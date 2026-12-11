@@ -930,8 +930,12 @@ describe("a refusal names its own code, and the name resolves", () => {
 });
 
 describe("every string the text view prints as a code is one `loam explain` answers", () => {
-  /** `  (some.code)` at the end of a finding line — the shape validate appends, and nothing else. */
-  const TRAILING_CODE = /\s\s\(([a-z][a-z0-9-]*\.[a-z0-9.-]+)\)$/;
+  /**
+   * `  (some.code)` at the end of a finding line — the shape validate appends — or
+   * `  (some.code · gates archive)` on a warning that gates the archive, whose code half
+   * must be just as explainable.
+   */
+  const TRAILING_CODE = /\s\s\(([a-z][a-z0-9-]*\.[a-z0-9.-]+)(?: · gates archive)?\)$/;
 
   it("swept off real reports, not off the table the renderer reads", async () => {
     const project = await makeProject(coherentFixture());
