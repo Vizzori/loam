@@ -10,14 +10,19 @@ case for a change — the alternative that was rejected, the defect it came from
 generalises — lives where it is maintained: [SCHEMA.md](SCHEMA.md) for the rule,
 [ROADMAP.md](ROADMAP.md) for the priority and its exit criteria, and the commit that landed it._
 
-Two changes since `0.2.0-alpha.22`: standalone JSON Schema documents become contracts beside
+Three changes since `0.2.0-alpha.22`: standalone JSON Schema documents become contracts beside
 OpenAPI and AsyncAPI (the first section below, which states its own codes and what moves on
-upgrade), and six defects found while authoring a real docs repo across two features in flight are
-fixed (the sections after it).
+upgrade), six defects found while authoring a real docs repo across two features in flight are
+fixed (the sections after it), and defects met walking one feature through loam in Ukrainian are
+fixed (the sections after those).
 
 The six fixes added one stable code, `delta.element-pending`, and renamed or retired none. They
 added one payload value, an `element` reason in `loam dependencies --json`'s `edges[].reasons`,
 and no flag or command.
+
+The fixes from the Ukrainian walk add no code, flag, command or payload key. On the next
+`loam gherkin` they rename the generated `.feature` files of requirements whose names are written
+in a non-Latin script.
 
 Exit codes and one refusal code move after upgrading. `loam validate --feature` and `--all` exit 0
 (`valid: true`) on a feature that only waits for another feature in flight to add an element it
@@ -28,7 +33,9 @@ does not move that. It used to answer `merge-failed`, or archive at exit 0 when 
 used the element. Both `validate` forms exit 1 on a feature whose routed service model would not
 parse, which they used to pass. Under `--strict` the exit code can move either way: a
 `c4.op-ungoverned` warning disappears where another feature in flight governs the operation, and a
-`delta.element-pending` warning can appear.
+`delta.element-pending` warning can appear. Until each feature in flight is regenerated,
+`loam gherkin <FEAT>` can exit 0 where it refused with `gherkin-conflict`, for a requirement whose
+generated file name changed (the `.feature` naming section).
 
 ### Added — standalone JSON Schema documents as contracts: `schemas/<name>.schema.json`
 
@@ -163,6 +170,30 @@ added, and nothing was renamed or retired.
   message names the three places no requirement governs it (the provider's living spec, this
   feature's delta, a feature in flight) and the provider's requirement as the place to add
   `Operations:`.
+
+### Fixed — a generated `.feature` file is named with the letters its requirement is written in
+
+- **`loam gherkin` no longer turns the letters of a non-Latin requirement name into other letters
+  when it names the file.** `Мій платіж` was written as `міи-платіж.feature`, `Авторизация платежей`
+  as `авторизация-платежеи.feature`, `Ёлка` as `елка.feature` and `パスワード` as
+  `ハスワート.feature`; Devanagari lost its vowel signs, and a Korean name was written as decomposed
+  jamo. They are now `мій-платіж.feature`, `авторизация-платежей.feature`, `ёлка.feature`,
+  `パスワード.feature`, and a Korean name in composed syllables. Greek accents are kept as well
+  (`ταχεία-πληρωμή.feature`, was `ταχεια-πληρωμη.feature`). Latin accents still fold —
+  `Facturación diferida` is still `facturacion-diferida.feature` — so a suite named in Latin script
+  does not move. Two requirements that differ only in such a letter (`Мій платіж`, `Міи платіж`) get
+  two names instead of one name and a `-2`.
+- **After upgrading, the next `loam gherkin` renames those files in the service repo.** It lists
+  the old file as deleted (`deleted[]` in `--json`) and writes the new one, so the commit shows a
+  rename. `loam validate --service` and `--strict` keep reading `gherkin.current` for a suite written
+  under the old names — scenarios are matched by digest, not by file name — and `loam verify
+  --results` confirms the same scenarios. A cucumber profile or CI step that names a generated file
+  by its path needs the new name. No code, flag, command or payload key was added.
+- **Run `loam gherkin <FEAT>` for every feature in flight before any other `loam gherkin`.** A
+  feature in flight keeps its file under the old name until its own run moves it. Until then
+  `loam gherkin` for a second feature that changes the same requirement writes its own file instead
+  of refusing with `gherkin-conflict` (exit 0 where it was 1), and `loam gherkin --service <id>`
+  writes the living words beside the in-flight file instead of keeping it, so the runner runs both.
 
 ## [0.2.0-alpha.22] - 2026-12-09
 

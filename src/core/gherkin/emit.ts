@@ -40,12 +40,26 @@ export function axisLabel(axis: SpecAxis): "business" | "arch" {
  * nothing, in the one place the mapping is supposed to be legible. So letters
  * of every script survive as themselves.
  *
- * Accents are folded rather than kept, and that is the reason for NFKD first:
- * decomposing splits `é` into `e` + a combining acute, and dropping the
- * combining marks (`\p{M}`) leaves `e`. Without the fold `émojis` and `emojis`
- * would be two files that look identical in a directory listing — and on a
- * filesystem that normalises names (APFS, and HFS+ before it) they would be one
- * file, silently, with the second emission overwriting the first.
+ * LATIN accents are folded rather than kept, and that is the reason for NFKD
+ * first: decomposing splits `é` into `e` + a combining acute, and dropping the
+ * mark leaves `e`. Without the fold `émojis` and `emojis` would be two files
+ * that look identical in a directory listing — and on a filesystem that
+ * normalises names (APFS, and HFS+ before it) they would be one file, silently,
+ * with the second emission overwriting the first.
+ *
+ * The fold is Latin-only, and the result is recomposed (NFC), because NFKD
+ * splits far more than accents. It used to drop every `\p{M}` it produced, and
+ * that rewrote letters of other scripts into different letters: Ukrainian
+ * `й`/`ї` came out as `и`/`і` (`Мій платіж` → `міи-платіж`), Japanese lost
+ * its dakuten (`パスワード` → `ハスワート`), Devanagari lost its vowel signs, and
+ * Hangul was left as decomposed jamo — a name no author typed, in the one place
+ * the mapping is supposed to be legible. So a mark survives exactly when it
+ * sits on a letter of a non-Latin script; one on a Latin letter is the accent
+ * fold above, and one on no letter at all (an emoji's variation selector, a
+ * keycap's enclosing mark) is dropped with the symbol it decorated. Marks
+ * that remain are part of the keep-set — a Devanagari vowel sign is not a word
+ * break — and NFC puts what NFKD split back together, so the same name always
+ * lands on the same bytes.
  *
  * A name this still leaves empty (all punctuation or emoji) falls back to
  * "requirement" and lets the collision counter number it. Runs collapse to a
@@ -55,9 +69,11 @@ export function axisLabel(axis: SpecAxis): "business" | "arch" {
 export function slugOf(name: string): string {
   const s = name
     .normalize("NFKD")
-    .replace(/\p{M}+/gu, "")
+    .replace(/(\p{Script=Latin})\p{M}+/gu, "$1")
+    .replace(/(^|[^\p{L}\p{M}])\p{M}+/gu, "$1")
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
     .replace(/^-+|-+$/g, "");
   return s.length > 0 ? s : "requirement";
 }

@@ -599,6 +599,66 @@ describe("requirement slugs outside ASCII", () => {
     expect(slugOf("!!! ??? —")).toBe("requirement");
   });
 
+  it("keeps the letters NFKD splits outside Latin, instead of folding them into other letters", () => {
+    // Ukrainian й and ї are letters, not accented и and і: the old fold
+    // stripped every mark NFKD produced and filed «Мій платіж» as міи-платіж.
+    expect(slugOf("Мій платіж")).toBe("мій-платіж");
+    expect(slugOf("Їжак і йогурт")).toBe("їжак-і-йогурт");
+    expect(slugOf("Ёлка")).toBe("ёлка");
+    // The same fold rewrote kana (dakuten), dropped Devanagari vowel signs
+    // and left Hangul as decomposed jamo; the slug is recomposed, so the same
+    // name always lands on the same bytes.
+    expect(slugOf("パスワード")).toBe("パスワード");
+    expect(slugOf("हिन्दी भुगतान")).toBe("हिन्दी-भुगतान");
+    expect(slugOf("한국어 결제")).toBe("한국어-결제".normalize("NFC"));
+    expect(slugOf("결제".normalize("NFD"))).toBe("결제".normalize("NFC"));
+    // a mark on no letter goes with the symbol it decorated
+    expect(slugOf("1️⃣ step")).toBe("1-step");
+    expect(slugOf("❤️ love")).toBe("love");
+  });
+
+  it("names a Ukrainian requirement's file with its own letters", async () => {
+    const spec = `---
+service: payment-service
+status: draft
+---
+
+# payment-service
+
+## Requirements
+
+### Requirement: Мій платіж
+The service SHALL authorize a payment.
+
+#### Scenario: Звичайна авторизація
+- **Given** a valid card
+- **When** authorization is requested
+- **Then** the payment is authorized
+
+### Requirement: Міи платіж
+The service SHALL refund a payment.
+
+#### Scenario: Звичайне повернення
+- **Given** a captured payment
+- **When** a refund is requested
+- **Then** the payment is refunded
+`;
+    const p = await makeProject(
+      { "architecture/landscape.likec4": LANDSCAPE, "services/payment-service/spec.md": spec },
+      { service: PAYMENT },
+    );
+    cleanups.push(() => p.destroy());
+    const res = await runLoam(p.workDir, "gherkin", "--json");
+    expect(res.code, res.out).toBe(0);
+    const names = (JSON.parse(res.stdout).files as Array<{ path: string }>).map((f) => f.path);
+    // Two names that differ only in й/и are two requirements, so two files
+    // under their own names — not one name and a collision counter.
+    expect(names).toContain("features/loam/мій-платіж.feature");
+    expect(names).toContain("features/loam/міи-платіж.feature");
+    expect(names).not.toContain("features/loam/міи-платіж-2.feature");
+    expect(existsSync(join(p.workDir, "features", "loam", "мій-платіж.feature"))).toBe(true);
+  });
+
   it("folds accents so a name cannot collide with itself on a normalising filesystem", () => {
     expect(slugOf("émojis")).toBe("emojis");
     expect(slugOf("Facturación diferida")).toBe("facturacion-diferida");
