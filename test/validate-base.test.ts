@@ -568,6 +568,41 @@ describe("loam validate --all --base — the fleet's documents outside architect
     }
   });
 
+  it("a root likec4.config.json change is a map change: an exclude that hides the map is reported", async () => {
+    // The root project file decides what the renderer loads, and
+    // `landscape.excluded` rides the landscape target only.
+    const p = await exampleFleet();
+    try {
+      commitBase(p.docsDir);
+      const config = JSON.parse(await p.read("likec4.config.json")) as { exclude: string[] };
+      config.exclude.push("architecture/**");
+      await p.write("likec4.config.json", `${JSON.stringify(config, null, 2)}\n`);
+      const scoped = await validateJson(p, "--all", "--base", "main", "--strict");
+      expect(scoped.payload.scope?.landscape).toBe(true);
+      expect(raised(scoped.payload).map((f) => f.code)).toContain("landscape.excluded");
+      expect(scoped.code).toBe(1);
+    } finally {
+      await p.destroy();
+    }
+  });
+
+  it("a subsystem.yaml a branch drops inside a service directory is reported, and exits 1 without --strict", async () => {
+    // The tree walk's findings ride the landscape target, and a services/
+    // change put only the service in scope: `subsystem.marker-misplaced` (an
+    // error) was red on --all and absent from --base.
+    const p = await exampleFleet();
+    try {
+      commitBase(p.docsDir);
+      await p.write("services/payment-service/subsystem.yaml", "title: Payments\n");
+      const scoped = await validateJson(p, "--all", "--base", "main");
+      expect(scoped.payload.scope?.landscape).toBe(true);
+      expect(raised(scoped.payload).map((f) => f.code)).toContain("subsystem.marker-misplaced");
+      expect(scoped.code).toBe(1);
+    } finally {
+      await p.destroy();
+    }
+  });
+
   it("a clean glossary edit is green under --strict: the map's own findings ride only a branch that touched architecture/", async () => {
     // The other half of the same rule, so the fix cannot be "grade the whole
     // landscape whenever anything fleet-level moved": that is the over-grading

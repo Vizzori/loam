@@ -32,7 +32,10 @@ parse, which they used to pass. Under `--strict` the exit code can move either w
 `delta.element-pending` warning can appear. `loam validate --all --base <ref>` exits 1 on a branch
 that changed only `capabilities/`, `glossary/` or `AGENTS.md` when the landscape carries an error,
 including one the branch did not write, where it graded nothing and exited 0; under `--strict` it
-also exits 1 on that vocabulary's warnings, including ones already at the base. Under `--strict`, `validate` can also exit 1 on an
+also exits 1 on that vocabulary's warnings, including ones already at the base. The same holds for
+a branch that changed only the root `likec4.config.json` or a `subsystem.yaml`, and under
+`--strict` it also exits 1 on the map's own warnings — the ones a branch changing `architecture/`
+owes — including ones already at the base. Under `--strict`, `validate` can also exit 1 on an
 `api.op-unconsumed` warning that an edge calling the same operationId on another service used to
 silence.
 
@@ -196,7 +199,8 @@ the `landscape` target, where the run used to grade nothing.
   services that will realize it is red the day it is written; on the example fleet every
   `capabilities/` edit is. Editing `AGENTS.md` fails on `agents.stale` while its stamp trails the
   binary or it has none, and on `docs.binary-behind` while it leads. The map's own warnings
-  (`obligation.uncovered`, say) still ride only a branch that changed `architecture/`, so a
+  (`obligation.uncovered`, say) still ride only a branch that changed `architecture/`, the root
+  `likec4.config.json` or a `subsystem.yaml`, so a
   glossary edit stays green under `--strict` while every term in the glossary is cited.
 
 ### Fixed — `capability.uncovered` no longer pastes another finding's text into its own sentence
@@ -281,6 +285,21 @@ the `landscape` target, where the run used to grade nothing.
   `issues` of `loam archive --json`, which gave the feature directory as `scope`. A CI annotation
   built from `locations[0].path`, as CI.md's is, now names that document. Values only: the location
   shape, code, severity and message are unchanged.
+
+### Fixed — `validate --all --base` grades a branch that changed only the root `likec4.config.json` or a `subsystem.yaml`
+
+- Both decide what the map draws — the root project file's `exclude` (`landscape.excluded`), and a
+  marker how the tree under `services/` groups (`subsystem.*`) — and their findings ride the
+  landscape target alone, which neither change put in scope. A branch that hid the map behind the
+  root `exclude` printed "nothing was graded" and exited 0 under `--strict`; one that dropped a
+  `subsystem.yaml` inside a service directory exited 0 beside the unscoped run's
+  `subsystem.marker-misplaced` error. Either change — a `subsystem.yaml` anywhere in the docs repo
+  — now puts the landscape in scope and counts as a map change, as an `architecture/` change does:
+  `landscape` in the `--json` `scope` is `true`, `targets` carries the `landscape` target, and
+  the scope line ends ", plus the landscape". Every map error fails the run, and under `--strict` so
+  does every map warning, including ones already at the base; `permissions.*`, `capability.*`,
+  `glossary.*`, `obligation.invalid`, `obligation.unapplied` and `agents.stale` still ride only a
+  change to their own files.
 
 ## [0.2.0-alpha.22] - 2026-12-09
 

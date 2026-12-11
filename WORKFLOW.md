@@ -995,7 +995,8 @@ vocabulary warnings (a permission, capability, obligation or glossary term nothi
 AGENTS.md stamp ride the run only when a file of that vocabulary changed. A branch that changed only
 `capabilities/`, `glossary/` or `AGENTS.md` brings the landscape into scope too, with that
 vocabulary's findings and the landscape's errors; the map's own warnings ride only a branch that
-changed `architecture/`.
+changed `architecture/`, the root `likec4.config.json` or a `subsystem.yaml` — the files that decide
+what the map draws.
 
 **`loam gherkin`** — a feature's changed requirements, or (without a feature) the full living suite.
 Deterministic, digest-stamped, regeneration-owned; run in the service's own repo.

@@ -41,7 +41,8 @@ import { edgesSince } from "./edges.js";
 import type { DocsDir } from "../../kernel/ids/dirs.js";
 import { capabilityDocsDir, glossaryDir } from "../../repo/authored/paths.js";
 import type { FeatureEntry, ServiceEntry } from "../../repo/entries.js";
-import { agentsPath } from "../../repo/paths.js";
+import { agentsPath, rootProjectPath } from "../../repo/paths.js";
+import { SUBSYSTEM_MARKER } from "../../repo/tree/marker.js";
 
 /** Everything the narrowing needs: where to ask, what to ask about, and what there is to narrow. */
 export interface ScopeRequest {
@@ -63,8 +64,9 @@ export interface ValidateScope {
   /**
    * Is the landscape target in scope? It is the fleet's own subject and has no
    * directory of its own, so this is "did a document it grades change":
-   * anything under `architecture/`, the living capability tree, the glossary
-   * or AGENTS.md (`fleetDocumentRoots`).
+   * anything under `architecture/`, the root `likec4.config.json`, a
+   * `subsystem.yaml` (`drawsMap`), the living capability tree, the glossary or
+   * AGENTS.md (`fleetDocumentRoots`).
    */
   landscape: boolean;
   /**
@@ -169,13 +171,31 @@ export function touched(scope: ValidateScope, rel: string): boolean {
 }
 
 /** The fleet's own documents — the landscape target's subject, which owns no service directory. */
-export const ARCHITECTURE_DIR = "architecture";
+const ARCHITECTURE_DIR = "architecture";
 
 /**
- * Every docs-relative root whose change puts the landscape target in scope:
- * `architecture/`, and the documents outside it that only the landscape
- * target grades — the living capability tree and the glossary (their links,
- * their grammar, who cites them) and AGENTS.md's stamp.
+ * Did this branch change what the map is drawn from? `architecture/` itself,
+ * the root `likec4.config.json` (its `exclude` decides what the renderer
+ * loads — `landscape.excluded`), or any `subsystem.yaml` (it decides how the
+ * tree under `services/` groups — the walk's `subsystem.*` findings). All of
+ * them ride the landscape target alone, so a branch that changed only the
+ * root config or a marker used to be graded by no scoped run.
+ */
+export function mapChanged(scope: ValidateScope, docsDir: DocsDir): boolean {
+  const rootConfig = repoPath(docsDir, rootProjectPath(docsDir));
+  return scope.changed.some((path) => drawsMap(path, rootConfig));
+}
+
+function drawsMap(path: string, rootConfig: string): boolean {
+  return inside(path, ARCHITECTURE_DIR) || path === rootConfig || path.split("/").at(-1) === SUBSYSTEM_MARKER;
+}
+
+/**
+ * The other docs-relative roots whose change puts the landscape target in
+ * scope, beside what draws the map (`drawsMap`): the documents outside
+ * `architecture/` that only the landscape target grades — the living
+ * capability tree and the glossary (their links, their grammar, who cites
+ * them) and AGENTS.md's stamp.
  *
  * `architecture/` used to be the whole list. A branch that broke a capability
  * spec or a glossary page and touched nothing else then printed "nothing was
@@ -187,7 +207,6 @@ export const ARCHITECTURE_DIR = "architecture";
  */
 function fleetDocumentRoots(docsDir: DocsDir): string[] {
   return [
-    ARCHITECTURE_DIR,
     repoPath(docsDir, capabilityDocsDir(docsDir)),
     repoPath(docsDir, glossaryDir(docsDir)),
     repoPath(docsDir, agentsPath(docsDir)),
@@ -250,11 +269,12 @@ export async function scopeSince(request: ScopeRequest): Promise<ScopeOutcome> {
   // `fleetDocumentRoots` is.
   const architecture = changed.filter((path) => inside(path, ARCHITECTURE_DIR));
   const roots = fleetDocumentRoots(docsDir);
+  const rootConfig = repoPath(docsDir, rootProjectPath(docsDir));
   return {
     kind: "scope",
     ref,
     commit: base.commit,
-    landscape: changed.some((path) => roots.some((root) => inside(path, root))),
+    landscape: changed.some((path) => drawsMap(path, rootConfig) || roots.some((root) => inside(path, root))),
     changed,
     edges: await edgesSince(
       { docsDir, commit: base.commit, prefix: base.prefix },
