@@ -218,7 +218,7 @@ function refused(req: UnmergedRequest, deltaPath: string, reason: string): Issue
     subject: req.featureId,
     message:
       `\`loam archive\` would refuse this feature's C4 merge (merge-failed) and write nothing: ${reason}. ` +
-      "Fix the delta as that says — `--approve` cannot help, because approving does not make the merge possible.",
+      "Fix what that names — `--approve` cannot help, because approving does not make the merge possible.",
     locations: [{ path: repoPath(req.docsDir, deltaPath), role: "primary" }],
   };
 }

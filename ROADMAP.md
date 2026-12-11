@@ -18,7 +18,7 @@ acceptance tests, and implementation evidence remain ordinary files in repositor
 state inside a service. The CLI is small enough to audit, and every writer — not only archive — now
 commits through a locked, journaled transaction that a crash cannot leave half-applied.
 
-The tree contains **601 TypeScript modules in 192 source packages**, with an acyclic package graph
+The tree contains **603 TypeScript modules in 192 source packages**, with an acyclic package graph
 checked by
 [scripts/package-graph.mjs](https://github.com/Vizzori/loam/blob/main/scripts/package-graph.mjs). The
 CLI exposes **31 commands** from [src/cli.ts](https://github.com/Vizzori/loam/blob/main/src/cli.ts),
@@ -1135,6 +1135,48 @@ item gets promoted — it went from here to `## Now` and from there to
   `capabilities.yaml` plus an `intent.md` that is archived with its feature. No living
   business-level document existed at any altitude. The full gated text, including the four sub-items
   and the cascade it follows, is in this file’s history (`git show 53c762a:ROADMAP.md`).
+
+- **Traps one feature walk left open (2026-12-11).** A team walking one feature from checkout-web
+  to payment-service through loam hit the traps below. The defects and the prose traps that fit the
+  frozen contract are fixed in this release's [Unreleased] entries; these need a new code, a new flag, a
+  changed documented rule or an exit-code move, so each waits for a second fleet to name it:
+  - **`api.response-ungoverned` is graded at service scope only** (`commands/validate/checks/requirements.ts`),
+    so a feature adding an operation whose response nothing governs validates clean and the fleet
+    warns after the archive. Predicting it on the feature target is a new feature-arm grade.
+  - **A service repository reads whichever docs branch is checked out**, and nothing says which:
+    `verify` and `gherkin` from a service repo on the wrong docs branch report a missing feature or
+    `gherkin.orphaned`, and `loam gherkin --service` there deletes that feature's committed
+    `.feature` files at exit 0 (printed, recoverable from git). Naming the docs branch and commit in those refusals is prose; reading a
+    named docs ref is a flag. Beside it, `verify --service` records `docsCommit` as the docs HEAD
+    even when the checklist came from uncommitted docs edits — a docs-side dirty marker is an
+    additive key, and the done-check wording ("the docsCommit that checklist was derived from")
+    should then say HEAD.
+  - **`loam new` never extends a feature.** The refusal now names the files to write by hand; an
+    `--add` that scaffolds `specs/<svc>/` into an existing feature is a new flag (add-command).
+  - **A federated report path must be spelled canonically.** `--results ./build/r.json`, a
+    backslash spelling and an in-repo absolute path are refused; the refusal now gives the spelling
+    to pass. Normalising them before the portable check (and recording the normalised spelling)
+    moves those inputs from exit 1 to 0.
+  - **A fleet flow may carry its own `specification` block**, and the archive copies it into
+    `architecture/usecases/` whole, where a later declaration of the same tag in the map is a
+    duplicate. A warning on a `features/<FEAT>/usecases/*.likec4` that declares anything is a new
+    code; the flow-invalid hint now sends the declaration to the map.
+  - **`loam status` reads `openapi.yaml` as "not owed" while the living contract lacks the
+    operation the feature governs** — the documented rule (WORKFLOW.md, the artifact graph: owed
+    only when the living docs hold no contract), pinned by test/status.test.ts, beside the gating
+    `c4-api.op-undefined`. Owing the file per operation changes that rule.
+  - **The archive's Purpose-not-merged note** is text-only and fires even when the delta's Purpose
+    is identical to the living one.
+  - **`validate --all --base` still misses** a change to a per-service `likec4.config.json` (its
+    grades ride the landscape target) and `service.id-invalid` for a directory whose name is not
+    an id (the service target's own errors still exit 1). Keying each on its file is the shape.
+  - **`loam explain` places four landscape codes under `validate --service`** —
+    `obligation.invalid`, `capability.requirement-service-scoped`, `glossary.unlinked` and
+    `permissions.unenforced` sit in the fix table's service section, so explain says "when `loam
+    validate --service <id>` reports it" and its `--json` `scope` is `--service <id>`. Moving them
+    changes that value.
+  - **A comma list is refused with the grammar alone** for capability ids and `--modifies`; the
+    service-id lists now say to repeat the flag.
 
 Exit criteria for promoting a Later item:
 

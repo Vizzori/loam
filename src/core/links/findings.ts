@@ -142,6 +142,9 @@ export function unresolvedLinkFindings(doc: LinkedDocument, scope: LinkScope): F
         "A link between documents here is a join — fix the path, or write the document it points at. " +
         "Targets outside the docs repo and links to a heading (`#section`) are not graded.",
       details: broken.map((one) => detail(where, one)),
+      // The document itself, at its first broken link: without it a landscape
+      // finding fell back to the map's path, a file with nothing to fix in it.
+      locations: [{ path: where, role: "primary", line: broken[0]!.link.line }],
     },
   ];
 }

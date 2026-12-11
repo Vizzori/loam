@@ -26,6 +26,7 @@ import { authoringIssues } from "./authoring/scaffold.js";
 import { droppedHealthCoverage } from "./covers/health.js";
 import { mergeRefusalIssues } from "./specification/unmerged.js";
 import { unreadableTopologyIssues } from "./topology/read.js";
+import { undefinedCallRemedy, undefinedGovernedRemedy } from "./calls/remedy.js";
 import { glossaryDeltaIssues } from "../glossary/delta.js";
 import { featureFlows, flowDeltaIssues, USECASE_SUBDIR } from "../usecases/delta/flows.js";
 import { deploymentDeltaIssues, featureDeployments } from "../deployment/delta.js";
@@ -224,8 +225,7 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
   for (const [svc, ops] of reqOps) {
     // The union below reads the feature's own contract; unreadable means the
     // op may well be defined in the file nobody could open, and `op-undefined`
-    // would point the author at the requirement when the truth is the YAML.
-    // `openapi.invalid` (declared.ts) already gates; one breach, one finding.
+    // would point the author at the requirement when the truth is the YAML. `openapi.invalid` (declared.ts) already gates; one breach, one finding.
     if (unreadableApis.has(svc)) continue;
     const available = await serviceOperationIds(docsDir, svc, featureDir, context);
     for (const op of ops) {
@@ -235,7 +235,7 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
         issues.push({ severity: "warn", code: "spec-api.op-pending", message: `requirement in ${svc} governs '${op}', defined by in-flight ${other} — archive it first` });
         continue;
       }
-      issues.push({ severity: "error", code: "spec-api.op-undefined", message: `requirement in ${svc} governs '${op}', not defined in ${svc}'s OpenAPI` });
+      issues.push({ severity: "error", code: "spec-api.op-undefined", message: `requirement in ${svc} governs '${op}', not defined in ${svc}'s OpenAPI${undefinedGovernedRemedy(docsDir, featureDir, svc)}` });
     }
   }
 
@@ -248,6 +248,7 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
   // neither knows skips the lookups — no ops, not governed, not deprecated —
   // grading exactly as an absent service, spelled with the declared name.
   const enumeratedTarget = enumeratedServiceIndex(docsDir, svcNames, context);
+  const consumedAt = new Map<string, Set<string>>();
 
   // E2 / W1 / W4: C4 edges vs API + requirements.
   for (const r of taggedRels) {
@@ -260,6 +261,7 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
     }
     const target = svcOf(r.target);
     const pathable = await enumeratedTarget(target);
+    if (pathable !== undefined) consumedAt.set(pathable, (consumedAt.get(pathable) ?? new Set<string>()).add(r.op));
     // Same suspension as E1, but only for the verdicts that READ a contract:
     // does the op exist, is it being removed, is it deprecated (whose
     // un-deprecation escape reads the feature contract too). Each of those
@@ -289,7 +291,7 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
       if (other !== undefined) {
         issues.push({ severity: "warn", code: "c4-api.op-pending", message: `${svcOf(r.source)} calls '${r.op}' on ${target}, defined by in-flight ${other} — archive it first` });
       } else {
-        issues.push({ severity: "error", code: "c4-api.op-undefined", message: `${svcOf(r.source)} calls '${r.op}' on ${target}, but ${target}'s OpenAPI does not define it (contract broken)` });
+        issues.push({ severity: "error", code: "c4-api.op-undefined", message: `${svcOf(r.source)} calls '${r.op}' on ${target}, but ${target}'s OpenAPI does not define it (contract broken)${pathable === undefined ? "" : undefinedCallRemedy(docsDir, featureDir, target, svcNames.some((s: string) => s === target))}` });
       }
     }
     // Governed by THIS target's requirements, not by anybody's. An operationId
@@ -319,11 +321,10 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
     }
   }
 
-  // W2: API -> C4 — every operation the feature adds should be consumed by some edge.
-  const consumed = new Set(taggedRels.map((r) => r.op).filter((o): o is string => o !== undefined));
-  for (const op of featureApiOps) {
-    if (!consumed.has(op)) {
-      issues.push({ severity: "warn", code: "api.op-unconsumed", message: `operation '${op}' is added but no architecture edge consumes it (provider-only or unmodeled)` });
+  // W2: API -> C4 — every operation the feature adds should be consumed by an edge onto ITS service (keyed as governance above is).
+  for (const [svc, ops] of featureApiOps) {
+    for (const op of ops) {
+      if (consumedAt.get(svc)?.has(op) !== true) issues.push({ severity: "warn", code: "api.op-unconsumed", message: `operation '${op}' is added to ${svc}'s contract, but no architecture edge consumes it there (provider-only or unmodeled)` });
     }
   }
 
@@ -333,8 +334,7 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
   // ours, and asking each for a `specs/` delta put a unit of work nobody owes
   // on the board and a warning the archived fleet never repeats. Nor is a
   // service the fleet already holds new — its own directory, or a box the
-  // living map draws — whatever the delta's tag says: re-declaring is not
-  // introducing.
+  // living map draws — whatever the delta's tag says: re-declaring is not introducing.
   // The living map is parsed only for a candidate no directory answers for.
   const systems = {
     elements,

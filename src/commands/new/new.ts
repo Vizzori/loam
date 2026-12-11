@@ -224,11 +224,14 @@ export function registerNew(program: Command): void {
           // After a recovery the refusal must SAY the repair happened: doctor
           // told the operator to re-run this exact command, and "already
           // exists" alone reads as the fix having failed.
+          const at = repoPath(docsDir, committed.existing?.dir ?? dir);
           return fail(
             json,
             "already-exists",
-            `Feature '${featureId}' already exists at ${repoPath(docsDir, committed.existing?.dir ?? dir)}.` +
-              (committed.recovered === null ? "" : ` (${sayRecovered(committed.recovered)} The scaffold is complete.)`),
+            `Feature '${featureId}' already exists at ${at}.` +
+              (committed.recovered === null
+                ? alreadyExistsHint(featureId, at, committed.existing?.archived === true, Object.keys(files))
+                : ` (${sayRecovered(committed.recovered)} The scaffold is complete.)`),
           );
         }
         return fail(json, committed.code, committed.message);
@@ -286,6 +289,23 @@ export function registerNew(program: Command): void {
 
 function collect(value: string, previous: string[]): string[] {
   return [...previous, value];
+}
+
+/**
+ * What an `already-exists` refusal says next. `new` never extends a feature,
+ * and a walk that re-ran it with `--touches` to add a service heard only
+ * "already exists". An active feature gets the documents this run would have
+ * written, to write by hand; an archived one is history — its id is reopened
+ * with `unarchive`, never scaffolded over.
+ */
+function alreadyExistsHint(featureId: string, at: string, archived: boolean, planned: readonly string[]): string {
+  if (archived) return ` It is archived: pick a new id — \`loam unarchive ${featureId}\` reopens it only by taking its merge back out of the living docs.`;
+  const owed = planned.filter((rel) => rel.startsWith("specs") || rel.startsWith("capabilities"));
+  const paths = owed.length === 0 ? `${at}/specs/<svc>/spec.md` : owed.map((rel) => `${at}/${rel.split("\\").join("/")}`).join(", ");
+  return (
+    ` \`loam new\` does not extend a feature: to add to it, write ${paths} by hand — or, while nothing in ${at} is ` +
+    "worth keeping, delete it and scaffold once with every --touches, --new-service and --capability."
+  );
 }
 
 /* ------------------------------------------------------------------ */

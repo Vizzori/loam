@@ -25,8 +25,8 @@
 import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
-import { resolve } from "node:path";
-import { resolvePortableFileInside } from "../../../core/kernel/path-safety.js";
+import { relative, resolve, sep } from "node:path";
+import { isPathInside, resolvePortableFileInside } from "../../../core/kernel/path-safety.js";
 
 export type ReportArtifactRead =
   | {
@@ -63,10 +63,7 @@ export async function readReportArtifact(
     try {
       path = resolvePortableFileInside(repoDir, spelled, label);
     } catch (err) {
-      return refuse(
-        `Cannot answer from ${spelled}: ${err instanceof Error ? err.message : String(err)}. ` +
-          "A federated attestation rests on a report inside the repository it attests — give the path relative to the repo root.",
-      );
+      return refuse(misplaced(spelled, repoDir, err instanceof Error ? err.message : String(err)));
     }
   }
 
@@ -98,4 +95,40 @@ export async function readReportArtifact(
     mtime: mtime.toISOString(),
     doc,
   };
+}
+
+/**
+ * Which problem a refused federated report path has, said in the caller's
+ * terms. Path safety refuses `./build/r.json` (a file inside the repository,
+ * spelled with ./) and `../outside/r.json` (a file that really is outside)
+ * with the same spelling rule, and a walk could not tell which one it had. The
+ * path is read the way the caller's shell meant it — against the working
+ * directory — then either re-spelled relative to the repo root or named as
+ * outside it. A spelling that is already canonical keeps path safety's own
+ * reason (a symlink that leaves the repository, say).
+ */
+function misplaced(spelled: string, repoDir: string, why: string): string {
+  const meant = resolve(process.cwd(), spelled);
+  const asRepo = relative(repoDir, meant).split(sep).join("/");
+  const head = `Cannot answer from ${spelled}: `;
+  if (!isPathInside(repoDir, meant)) {
+    return (
+      head +
+      `${meant} is outside ${repoDir}, the repository this attestation binds to. A federated attestation ` +
+      "rests on a report inside it — write or copy the report there (build/reports/, say) and give its path " +
+      `relative to the repo root; the record pins its sha256 (${why}).`
+    );
+  }
+  if (asRepo !== "" && asRepo !== spelled) {
+    return (
+      head +
+      `a report path is spelled relative to the repo root ${repoDir}, with forward slashes and no ./ or .. ` +
+      `segments — pass it as ${asRepo} (${why}).`
+    );
+  }
+  return (
+    head +
+    `${why}. A federated attestation rests on a report inside the repository it attests — give the path ` +
+    "relative to the repo root."
+  );
 }

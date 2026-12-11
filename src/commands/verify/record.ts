@@ -7,8 +7,9 @@
  * erase every other service's commit-bound attestation, invisibly, because what
  * replaces it is a well-formed and plausible record.
  */
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { relative, resolve, sep } from "node:path";
 import { fail, repoPath } from "../../core/envelope/json.js";
 import { today } from "../../core/provenance/stamp.js";
 import { runnerAnswers } from "../../core/results.js";
@@ -185,10 +186,20 @@ export async function record(
       // the repository being attested. Nothing on the record points at it.
       raw = JSON.parse(await readFile(resolve(process.cwd(), opts.record), "utf8"));
     } catch (err) {
+      // Spelled from the repo root, as --results is, from a subdirectory: say
+      // which base each flag reads, since a walk tripped on exactly that.
+      const missing = (err as NodeJS.ErrnoException).code === "ENOENT";
+      const atRoot = service === undefined || !missing ? undefined : resolve(repoDir, opts.record);
+      const bases =
+        atRoot !== undefined && atRoot !== resolve(process.cwd(), opts.record) && existsSync(atRoot)
+          ? ` — --record resolves against the working directory (${process.cwd()}), --results and ` +
+            `--contract-results against the repo root (${repoDir}); pass it as ` +
+            relative(process.cwd(), atRoot).split(sep).join("/")
+          : "";
       return fail(
         json,
         "answers-unreadable",
-        `Cannot read ${opts.record}: ${err instanceof Error ? err.message : String(err)}`,
+        `Cannot read ${opts.record}: ${err instanceof Error ? err.message : String(err)}${bases}`,
       );
     }
   } else if (agentClaims.length > 0 && (opts.results !== undefined || opts.contractResults !== undefined)) {
@@ -196,11 +207,23 @@ export async function record(
       ...(opts.results === undefined ? [] : ["--results answers only the scenario.tested claims"]),
       ...(opts.contractResults === undefined ? [] : ["--contract-results answers only the api.exposes claims"]),
     ].join(" and ");
+    // Name every channel that can still answer a leftover: a walk given only
+    // "--record" hand-wrote an api.exposes answer its contract run could have given.
+    const unused = [
+      ...(opts.contractResults === undefined && agentClaims.some((c) => c.kind === "api.exposes")
+        ? ["answer the api.exposes ones from a contract-test run with --contract-results <report.json>"]
+        : []),
+      ...(opts.results === undefined && agentClaims.some((c) => c.kind === "scenario.tested")
+        ? ["answer the scenario.tested ones from a cucumber run with --results <report.json>"]
+        : []),
+    ];
+    const remedy = [...unused, "record them with --record <answers.json> alongside"].join(", or ");
     return fail(
       json,
       "answers-mismatch",
       `${owns}; ${agentClaims.length} claim(s) have no answer: ` +
-        `${agentClaims.map((c) => c.id).join(", ")}. Record them with --record <answers.json> alongside.`,
+        `${agentClaims.map((c) => c.id).join(", ")}. ${remedy[0]!.toUpperCase()}${remedy.slice(1)}` +
+        " — a claim you cannot show yet is answered `unconfirmed` with a `note`.",
     );
   }
 

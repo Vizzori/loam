@@ -4920,3 +4920,39 @@ describe("a document outside the feature that links into it still resolves once 
     }
   });
 });
+
+describe("a refusal says which of its warnings gate the archive", () => {
+  // The defect, met on a real feature walk: the BLOCKED listing counted "1
+  // gating issue(s), 1 advisory warning(s)" and then printed every line as a
+  // bare ⚠ <message>, with no code, so the reader could not tell which line
+  // was the one to fix. `validate`'s text view carries the codes; this one did
+  // not.
+  it("marks each line with its code and whether it gates, in the refusal and in the --approve listing", async () => {
+    const wp = await makeProject({
+      "architecture/landscape.likec4": LANDSCAPE,
+      "features/FEAT-9-split/delta.likec4": WARN_ONLY_DELTA,
+      "features/FEAT-9-split/specs/payment-split-service/spec.md": FEATURE_SPEC,
+      "features/FEAT-9-split/specs/payment-split-service/openapi.yaml": coherentFixture()[
+        "features/FEAT-1-split/specs/payment-split-service/openapi.yaml"
+      ]!,
+      // No Why: `intent.empty`, a warning that gates, beside the fixture's
+      // advisory unconsumed-operation warning.
+      "features/FEAT-9-split/intent.md": "---\nfeature: FEAT-9\nstatus: proposed\n---\n\n# Split payments\n",
+    });
+    try {
+      const refused = await runLoam(wp.workDir, "archive", "FEAT-9", "--dry-run");
+      expect(refused.code, refused.out).toBe(1);
+      expect(refused.out).toContain("BLOCKED: not coherent (1 gating issue(s), 1 advisory warning(s))");
+      const lineOf = (out: string, needle: string): string | undefined => out.split("\n").find((l) => l.includes(needle));
+      expect(lineOf(refused.out, "intent.md says nothing yet"), refused.out).toContain("(intent.empty · gates archive)");
+      expect(lineOf(refused.out, "createSplit"), refused.out).toContain("(api.op-unconsumed · advisory, never blocks)");
+
+      const approved = await runLoam(wp.workDir, "archive", "FEAT-9", "--dry-run", "--approve");
+      expect(approved.code, approved.out).toBe(0);
+      expect(lineOf(approved.out, "intent.md says nothing yet"), approved.out).toContain("(intent.empty · gates archive)");
+      expect(lineOf(approved.out, "createSplit"), approved.out).toContain("(api.op-unconsumed)");
+    } finally {
+      await wp.destroy();
+    }
+  });
+});

@@ -188,7 +188,7 @@ export async function gate(
     // feature, and the issues --approve COULD have moved are work they still
     // owe — hiding them here made the second refusal a surprise. The closing
     // line says which of the marks the flag cannot move.
-    for (const i of issues) console.error(`  ${SEVERITY_MARK[i.severity]} ${i.message}`);
+    for (const i of issues) console.error(refusalLine(i));
     console.error(
       `\nOf these, --approve does not override ${nonOverridable.length}: ${[...new Set(nonOverridable.map((i) => i.code))].sort().join(", ")}. ` +
         "Each is a mechanical fact about what the merge would write — a name loam cannot resolve, or a file it would replace wholesale — not a judgement the flag can move. " +
@@ -207,7 +207,7 @@ export async function gate(
       return null;
     }
     console.error(`${msg}:`);
-    for (const i of issues) console.error(`  ${SEVERITY_MARK[i.severity]} ${i.message}`);
+    for (const i of issues) console.error(refusalLine(i));
     console.error(`\nFix the gating issues (advisory warnings never block), or re-run with --approve to override them (may corrupt the living docs).`);
     sayExplain("not-coherent");
     process.exitCode = 1;
@@ -215,12 +215,12 @@ export async function gate(
   }
   if (gating.length > 0) {
     say(`⚠ archiving despite ${gating.length} gating issue(s) (--approve):`);
-    for (const i of gating) say(`  ${SEVERITY_MARK[i.severity]} ${i.message}`);
+    for (const i of gating) say(refusalLine(i));
     say();
   }
   if (advisory.length > 0) {
     say(`⚠ ${advisory.length} warning(s) (non-blocking):`);
-    for (const i of advisory) say(`  ⚠ ${i.message}`);
+    for (const i of advisory) say(`  ⚠ ${i.message}  (${i.code})`);
     say();
   }
 
@@ -335,4 +335,19 @@ export async function gate(
     recovered,
     issues,
   };
+}
+
+/**
+ * One issue line of a refusal or an `--approve` listing: the mark, the message,
+ * and the code with what it does to this merge.
+ *
+ * The refusal's head counts gating issues and advisory warnings apart, and the
+ * lines under it used to be bare `⚠ <message>` — the same mark for both, and no
+ * code — so a reader could not tell which line was the one to fix (a FEAT-130
+ * walk). An error gates by definition and says only its code; a warning says
+ * which of the two it is, because its severity cannot.
+ */
+function refusalLine(i: Issue): string {
+  const role = i.severity !== "warn" ? "" : gatesArchive(i) ? " · gates archive" : " · advisory, never blocks";
+  return `  ${SEVERITY_MARK[i.severity]} ${i.message}  (${i.code}${role})`;
 }
