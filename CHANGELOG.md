@@ -197,6 +197,16 @@ unchanged. On such a branch `scope.landscape` in `--json` is now `true` and `tar
   (`obligation.uncovered`, say) still ride only a branch that changed `architecture/`, so a
   glossary edit stays green under `--strict` while every term in the glossary is cited.
 
+### Fixed — `capability.uncovered` no longer pastes another finding's text into its own sentence
+
+- When a feature's flows could not be read over the map its merge would leave, the finding said
+  "the flow half of the join was NOT checked — <cause>, so a `#req-` claim could not be resolved
+  either way", and the cause was the raw text of whatever stopped the read: LikeC4's parser errors,
+  or the whole message of the merge refusal. On a walk that read "… Declare `relationship calls`
+  … in this change or before it, so a `#req-` claim could not be resolved either way": the remedy
+  read as the reason, and repeated a finding printed right beside it. The cause is now one clause
+  that points at that finding (`usecase.flow-invalid`, or the merge refusal). Prose only.
+
 ## [0.2.0-alpha.22] - 2026-12-09
 
 Everything on `main` since `0.2.0-alpha.21`: three gaps in the acceptance chain that let a check

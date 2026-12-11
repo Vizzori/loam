@@ -170,6 +170,12 @@ export interface KeptByFlow {
  * ELSE reports the second — `core/coherence/declared.ts` keeps
  * `capability.invalid` for `validate --all`. Without the sentence the run
  * refuses, names the wrong cause, and points at nothing.
+ *
+ * It is a clause, never another finding's message: it is spliced mid-sentence
+ * ahead of ", so a `#req-` claim could not be resolved either way", and a
+ * refusal's own remedy pasted there reads as the reason
+ * (`core/delta/flows/unread.ts`). Where another finding already carries the
+ * errors, point at it.
  */
 export type FlowCorpus =
   | { graded: true; kept: readonly KeptByFlow[] }

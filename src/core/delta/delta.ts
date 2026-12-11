@@ -48,6 +48,7 @@ import { featureUseCasesDir, livingCapabilityPaths } from "../repo/authored/path
 
 import type { FlowPromises } from "../usecases/delta/claims.js";
 import { featureFlowCoverage } from "./flows/coverage.js";
+import { unreadWhy } from "./flows/unread.js";
 import { changedPromiseFlowIssues } from "../usecases/delta/modified.js";
 import type { ServiceDeltaPair } from "../usecases/delta/service/ids.js";
 import { enumeratedServiceIds, locateServicePaths } from "../repo/service-target.js";
@@ -269,9 +270,7 @@ export async function deltaShapeIssues(
       ...uncoveredIssues(
         capabilityDeltas,
         serviceDeltas,
-        kept.kind === "read"
-          ? { graded: true, kept: kept.kept }
-          : { graded: false, why: kept.kind === "ungraded" ? kept.why : kept.errors.join("; ") },
+        kept.kind === "read" ? { graded: true, kept: kept.kept } : { graded: false, why: unreadWhy(kept) },
       ),
     );
     issues.push(
