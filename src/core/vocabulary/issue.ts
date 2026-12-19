@@ -359,6 +359,8 @@ export type IssueCode =
   | "usecase.flow-unknown"
   /** an `#obl-` tag on a flow inside one service's own project — beside its model, or in a feature's `specs/<svc>/usecases/` — where no obligation can be carried: a flow's obligation tag applies to every hop of a FLEET flow, and inside a service the obligation is met by the arch requirement whose `Covers:` names it, which that flow keeps with `#req-`. validate's service-scope error, graded in feature scope; the twin of `usecase.capability-unresolved`'s placement arm */
   | "usecase.obligation-misplaced"
+  /** a feature's own flow — in `features/<FEAT>/usecases/` or a service's `specs/<svc>/usecases/` — tagged `#dormant` with no non-empty `Dormant:` line in its description saying why production no longer runs it. validate's fleet- and service-scope warning, graded in feature scope; it never gates: the document is legal, and what the missing reason costs is the next reader re-deriving the verdict */
+  | "usecase.dormant-unexplained"
   /* --- the obligation axis: a feature's own flows carrying `#obl-` --- */
   /** an `#obl-` tag on a feature's own `usecases/` flow that `architecture/obligations.yaml` does not declare — validate's fleet-scope error, graded in feature scope against the LIVING vocabulary (it is edited directly, never through a feature). An error, so it gates, and `--approve` overrides it as it does `capability.unknown` */
   | "obligation.unknown"

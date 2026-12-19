@@ -55,6 +55,7 @@ import { featureServiceFlowDir, featureServiceFlows, overwrittenBy } from "../..
 import { stageAfterMerge } from "../../usecases/delta/service/stage.js";
 import { flowsInside, joinableIds, type JoinedUseCase, type ServiceFlowClaims } from "../../usecases/join/inside.js";
 import { requirementKeys } from "../../usecases/join/keys.js";
+import { dormantKey, type Dormancy } from "../../usecases/dormant/dormant.js";
 
 export interface ServiceUseCaseRequest {
   docsDir: DocsDir;
@@ -93,6 +94,8 @@ export interface RedrawFlow {
   file: string;
   /** Where the redrawn flow goes, when the flow has a slot (`ChangedPromiseFlow.slot`). */
   slot?: string;
+  /** Carried from `ChangedPromiseFlow.dormant`: present only on a flow tagged `#dormant`. */
+  dormant?: Dormancy;
   claims: RedrawClaim[];
 }
 
@@ -216,7 +219,7 @@ async function serviceFlowCorpus(req: ServiceUseCaseRequest, paths: ServicePaths
   }
   const out: ServiceFlowClaims[] = livingFlows
     .filter((flow) => !overwritten.has(resolve(join(req.docsDir, flow.file))))
-    .map((flow) => ({ id: flow.view.id, file: flow.file, origin: "living" as const, claims: claims(flow.view.tags) }));
+    .map((flow) => ({ id: flow.view.id, file: flow.file, origin: "living" as const, claims: claims(flow.view.tags), ...dormantKey(flow.view) }));
 
   const flowDocs = docs.filter((d) => d.kind === "flow");
   if (flowDocs.length === 0) return { flows: out };
@@ -258,7 +261,7 @@ async function serviceFlowCorpus(req: ServiceUseCaseRequest, paths: ServicePaths
       // `usecases/<rel>` inside the service directory: the slot spells the same `<rel>`.
       const rel = (view.sourcePath ?? "").replace(/^usecases\//, "");
       const file = relative(req.docsDir, join(slot, ...rel.split("/"))).split(/[\\/]/).join("/");
-      out.push({ id: view.id, file, origin: "feature", claims: claims(view.tags) });
+      out.push({ id: view.id, file, origin: "feature", claims: claims(view.tags), ...dormantKey(view) });
     }
   }
   return { flows: out };
@@ -299,7 +302,13 @@ async function redrawFlows(req: ServiceUseCaseRequest, paths: ServicePaths): Pro
   const byFile = new Map<string, RedrawFlow>();
   for (const flow of moved.filter((m) => m.altitude === "service")) {
     const key = `${flow.file}\u0000${flow.id}`;
-    const entry = byFile.get(key) ?? { id: flow.id, file: flow.file, ...(flow.slot === undefined ? {} : { slot: flow.slot }), claims: [] };
+    const entry = byFile.get(key) ?? {
+      id: flow.id,
+      file: flow.file,
+      ...(flow.slot === undefined ? {} : { slot: flow.slot }),
+      ...(flow.dormant === undefined ? {} : { dormant: flow.dormant }),
+      claims: [],
+    };
     entry.claims.push({ requirement: flow.requirement, change: flow.change === "MODIFIES" ? "MODIFIED" : "REMOVED", breaks: flow.breaks });
     byFile.set(key, entry);
   }

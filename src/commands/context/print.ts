@@ -166,6 +166,9 @@ export function printPack(pack: ContextPack | IntroducedPack): void {
   }
   for (const flow of pack.useCaseSteps) {
     console.log(`- ${flow.title ?? flow.id} [${flow.id}]  ${flow.file}`);
+    // The verdict before the hops: a reader deciding whether to port a flow
+    // reads that production no longer runs it first, not after its steps.
+    if (flow.dormant !== undefined) console.log(`  DORMANT — ${flow.dormant.reason ?? "no reason given (usecase.dormant-unexplained)"}`);
     for (const step of flow.steps) {
       const label = step.title === undefined ? "" : ` '${step.title}'`;
       console.log(`  - step ${step.ordinal}${label}: ${step.source} -> ${step.target}`);

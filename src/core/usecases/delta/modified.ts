@@ -91,6 +91,7 @@ import { viewFile } from "../place.js";
 import { changedIds, tableOf, withUntouchedAxes, type Table, type ServiceDeltaPair } from "./service/ids.js";
 import { livingServiceFlows, mentions, needlesFor } from "./service/living.js";
 import { featureServiceFlowDir, redraws, SERVICE_FLOW_DIR } from "./service/slot.js";
+import { dormantKey, type Dormancy } from "../dormant/dormant.js";
 
 export interface ChangedPromiseRequest {
   docsDir: DocsDir;
@@ -176,6 +177,12 @@ export interface ChangedPromiseFlow {
   breaks: "unresolved" | "collides" | null;
   /** As on `LivingFlow`: the feature document that would replace the flow, when it has one. */
   slot?: string;
+  /**
+   * Present only on a flow tagged `#dormant` (`../dormant/dormant.ts`): a flow
+   * production no longer runs may be one to retire rather than redraw, and the
+   * reason is what that call is made on.
+   */
+  dormant?: Dormancy;
 }
 
 type Unresolved = Exclude<RequirementClaim, { kind: "resolved" }>;
@@ -203,6 +210,7 @@ export async function changedPromiseFlows(req: ChangedPromiseRequest): Promise<C
     change: m.change,
     breaks: m.verdict === "modified" ? null : m.later.kind === "many" ? "collides" : "unresolved",
     ...(m.flow.slot === undefined ? {} : { slot: m.flow.slot }),
+    ...dormantKey(m.flow.view),
   }));
 }
 
