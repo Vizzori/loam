@@ -11,6 +11,7 @@ import type { PathableService } from "../../kernel/ids/service.js";
 import type { FeatureEntry } from "../../repo/entries.js";
 import { featurePaths, featureSpecPaths } from "../../repo/paths.js";
 import { carriesServiceFlows } from "../../usecases/delta/service/slot.js";
+import { carriesSchemaDeltas } from "../../jsonschema/delta/delta.js";
 import { recordLocation } from "../../verify/location.js";
 import type { Finding } from "../../vocabulary/report.js";
 import { owesContract } from "../contracts.js";
@@ -200,7 +201,8 @@ export function featureArtifacts(
     // stays the disk's answer). Per document, so an untouched spec.md beside a
     // written arch.spec.md reads `not written` and owes nothing.
     const archWritten = archExists && !emptyDocs.has(rel(p.archSpec));
-    const owesSpec = !archWritten && !carriesServiceFlows(feature.dir, svc);
+    // A schema-only service delta is the same case (`core/jsonschema/delta/`).
+    const owesSpec = !archWritten && !carriesServiceFlows(feature.dir, svc) && !carriesSchemaDeltas(feature.dir, svc);
     const specRow = fileState("spec", { service: svc, path: rel(p.spec), exists: existsSync(p.spec) }, owesSpec, specFault);
     const archRow = fileState("arch-spec", { service: svc, path: rel(p.archSpec), exists: archExists }, false, specFault);
     for (const row of [specRow, archRow]) out.push(emptyDocs.has(row.path) ? emptied(row) : row);

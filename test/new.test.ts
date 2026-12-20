@@ -109,6 +109,32 @@ describe("directory naming", () => {
     });
   });
 
+  it("keeps a non-Latin title's letters in the directory name", async () => {
+    // `[a-z0-9]` used to drop every letter of a Cyrillic title, so the
+    // directory was the bare id with no word of the title in it — silently.
+    await withProject({}, async (p) => {
+      const res = await runLoam(p.workDir, "new", "FEAT-130", "--title", "Мій платіж", "--json");
+      expect(res.code, res.out).toBe(0);
+      expect(p.exists("features/FEAT-130-мій-платіж/intent.md")).toBe(true);
+      expect(p.exists("features/FEAT-130/intent.md")).toBe(false);
+      // Every reader finds it by the id prefix: status names the directory.
+      const status = await runLoam(p.workDir, "status", "FEAT-130", "--json");
+      expect(status.code, status.out).toBe(0);
+      expect(JSON.parse(status.stdout).feature.dirName).toBe("FEAT-130-мій-платіж");
+    });
+  });
+
+  it("names a directory by the same rule as a generated .feature file", async () => {
+    // One rule for both writers: Latin accents fold instead of cutting the
+    // word at the accent (`facturaci-n`), and other scripts keep their marks.
+    await withProject({}, async (p) => {
+      await runLoam(p.workDir, "new", "FEAT-4", "--title", "Facturación diferida");
+      expect(p.exists("features/FEAT-4-facturacion-diferida/intent.md")).toBe(true);
+      await runLoam(p.workDir, "new", "FEAT-5", "--title", "Їжак і йогурт");
+      expect(p.exists("features/FEAT-5-їжак-і-йогурт/intent.md")).toBe(true);
+    });
+  });
+
   it("uses the bare id when there is no usable slug", async () => {
     await withProject({}, async (p) => {
       await runLoam(p.workDir, "new", "FEAT-2");
@@ -207,6 +233,38 @@ describe("templates", () => {
         .split("\n")
         .find((l) => l.includes("'payment-service'") && !l.includes("split"))!;
       expect(existingLine).not.toContain("#FEAT-101");
+    });
+  });
+
+  /**
+   * The new service's box is BOUND to its directory, as `loam seed` writes and
+   * the adopt brief prescribes. Unbound, the box stood for its service only
+   * through its title, so giving the product a human title — the first edit an
+   * author makes — unhooked specs/<id>/ from it: the feature gate called the
+   * directory a typo, and the archive could not route the service's interior
+   * into its model (a real fleet, 2026-12-11).
+   */
+  it("delta.likec4 binds the new service, so retitling its box keeps specs/<id>/ attached", async () => {
+    await withProject({}, async (p) => {
+      await scaffold(p);
+      const path = "features/FEAT-101-payment-splitting/delta.likec4";
+      const delta = await p.read(path);
+      const block = delta.slice(delta.indexOf("= softwareSystem 'payment-split-service'"));
+      expect(block.slice(0, block.indexOf("\n  }"))).toContain("metadata { service 'payment-split-service' }");
+
+      await p.write(path, delta.replace("softwareSystem 'payment-split-service'", "softwareSystem 'Payment splitting'"));
+      const validated = await runLoam(p.workDir, "validate", "--feature", "FEAT-101", "--json");
+      const findings = (
+        JSON.parse(validated.stdout) as { targets: Array<{ findings: Array<{ code: string; subject?: string; message: string }> }> }
+      ).targets.flatMap((t) => t.findings);
+      expect(findings.map((f) => f.code)).toContain("delta.valid");
+      // payment-service is only touched, and this fixture has no services/ for
+      // it: its own `delta.service-unknown` is expected and not the point.
+      const aboutNew = findings.filter(
+        (f) => f.subject === "payment-split-service" || f.message.includes("payment-split-service") || f.message.includes("Payment splitting"),
+      );
+      expect(aboutNew.map((f) => f.code)).not.toContain("delta.service-unknown");
+      expect(aboutNew.map((f) => f.code)).not.toContain("service.no-requirement-delta");
     });
   });
 
@@ -971,11 +1029,68 @@ describe("--json contract and failures", () => {
     });
   });
 
+  it("an already-exists refusal says how to add a service by hand, or that an archived id is history", async () => {
+    // A walk re-ran `loam new <FEAT> --touches <svc>` to add a service to its
+    // feature and got "already exists" and nothing else: `new` never extends.
+    const files = {
+      ...livingService("svc-a"),
+      "features/FEAT-1-split/intent.md": "# mine\n",
+      "features/archive/FEAT-2-old/intent.md": "# old\n",
+    };
+    await withProject(files, async (p) => {
+      const active = JSON.parse((await runLoam(p.workDir, "new", "FEAT-1", "--touches", "svc-a", "--json")).stdout).error;
+      expect(active.code).toBe("already-exists");
+      expect(active.message).toContain("does not extend");
+      expect(active.message).toContain("features/FEAT-1-split/specs/svc-a/spec.md");
+      const archived = JSON.parse((await runLoam(p.workDir, "new", "FEAT-2", "--json")).stdout).error;
+      expect(archived.code).toBe("already-exists");
+      expect(archived.message).toContain("loam unarchive FEAT-2");
+      expect(archived.message).not.toContain("specs/");
+    });
+  });
+
+  it("an already-exists refusal names only the documents the feature does not hold yet", async () => {
+    // The hint listed every document the run planned, so an identical re-run
+    // was told to write by hand the spec the first run had already written.
+    const files = {
+      ...livingService("svc-a"),
+      ...livingService("svc-b"),
+      "features/FEAT-1-split/intent.md": "# mine\n",
+      "features/FEAT-1-split/specs/svc-a/spec.md": "# svc-a delta\n",
+    };
+    await withProject(files, async (p) => {
+      const adding = JSON.parse(
+        (await runLoam(p.workDir, "new", "FEAT-1", "--touches", "svc-a", "--touches", "svc-b", "--json")).stdout,
+      ).error;
+      expect(adding.code).toBe("already-exists");
+      expect(adding.message).toContain("features/FEAT-1-split/specs/svc-b/spec.md");
+      expect(adding.message).not.toContain("specs/svc-a/spec.md");
+      const again = JSON.parse((await runLoam(p.workDir, "new", "FEAT-1", "--touches", "svc-a", "--json")).stdout).error;
+      expect(again.code).toBe("already-exists");
+      expect(again.message).toContain("already holds every document");
+      expect(again.message).not.toContain("specs/svc-a/spec.md");
+      expect(again.message).not.toContain("<svc>");
+    });
+  });
+
   it("reports a bad id inside the envelope", async () => {
     await withProject({}, async (p) => {
       const res = await runLoam(p.workDir, "new", "nonsense", "--json");
       expect(res.code).toBe(1);
       expect(JSON.parse(res.stdout).error.code).toBe("invalid-option");
+    });
+  });
+
+  it("a comma list of legal ids is told to repeat the flag, not lectured on the id grammar alone", async () => {
+    // A walk wrote `--touches checkout-web,payment-service` and was told only
+    // what a service id may contain — both halves of which were legal.
+    await withProject({ ...livingService("svc-a"), ...livingService("svc-b") }, async (p) => {
+      const res = await runLoam(p.workDir, "new", "FEAT-3", "--touches", "svc-a,svc-b", "--json");
+      expect(res.code).toBe(1);
+      const err = JSON.parse(res.stdout).error;
+      expect(err.code).toBe("invalid-option");
+      expect(err.message).toContain("--touches svc-a --touches svc-b");
+      expect(p.exists("features/FEAT-3")).toBe(false);
     });
   });
 
@@ -1027,8 +1142,10 @@ describe("--json contract and failures", () => {
       );
       expect(res.code).toBe(0);
       const delta = await p.read("features/FEAT-1/delta.likec4");
-      // declared once, as the new service it was flagged to be
-      expect(delta.split("'svc-a'").length - 1).toBe(1);
+      // declared once, as the new service it was flagged to be — and bound to
+      // its directory, which is the one other place its id is spelled
+      expect(delta.split("softwareSystem 'svc-a'").length - 1).toBe(1);
+      expect(delta.split("metadata { service 'svc-a' }").length - 1).toBe(1);
       expect(await readFile(`${p.docsDir}/features/FEAT-1/specs/svc-a/spec.md`, "utf8")).toContain(
         "ADDED",
       );

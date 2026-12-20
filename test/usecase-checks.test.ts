@@ -389,6 +389,62 @@ describe("usecase.step-contested — a fleet hop between two services the map jo
       'web -> payments "Calls refundPayment" (op: refundPayment)',
     ]);
   }, 60_000);
+
+  /**
+   * The same pair joined by an operation edge AND an edge declaring no name at
+   * all — a library call, drawn beside the API the same caller also uses. The
+   * shape a real fleet drew (2026-12-11), where every hop over the library call
+   * stayed contested for good: a title could pick only by a declared name, the
+   * library edge has none, and the warning's own example was to open the step's
+   * title with `authorizePayment`, labelling a library call with an operation it
+   * is not. Its own title is what picks it now, and the hop is then graded as if
+   * that edge were alone between the pair.
+   */
+  it("picks an edge declaring no name by its own title, grades it as unlinked, and says so in the warning", async () => {
+    const LIBRARY = LANDSCAPE.replace(
+      "  web -> payments 'Calls authorizePayment' {\n    metadata { op 'authorizePayment' }\n  }\n",
+      "  web -> payments 'Calls authorizePayment' {\n    metadata { op 'authorizePayment' }\n  }\n" +
+        "  web -> payments 'Runs the fraud rules in process, as a library'\n",
+    );
+    expect(LIBRARY).toContain("as a library'");
+    const p = await makeProject({
+      ...fleet({
+        "architecture/usecases/pay.likec4": usecase(
+          "uc_pay",
+          "cap-checkout",
+          [
+            "    web -> payments 'Runs the fraud rules in process, as a library: the card is refused'",
+            "    web -> payments 'runs the fraud rules'",
+            "",
+          ].join("\n"),
+        ),
+      }),
+      "architecture/landscape.likec4": LIBRARY,
+    });
+    try {
+      const stdout = (await runLoam(p.workDir, "validate", "--all", "--json")).stdout;
+      // Step 1 opens with the library edge's own title: picked, it names no
+      // operation of payment-service's contract — the warning that edge earns
+      // when it is the only one between the pair, and never a contest.
+      const unlinked = codeFor(stdout, "usecase.step-unlinked");
+      expect(unlinked.map((f) => /step (\d+)/.exec(f.message)?.[1])).toEqual(["1"]);
+      expect(unlinked[0]?.message).toContain("no operation of payment-service's contract");
+      // Step 2 is prose and stays contested, and the warning now names the line
+      // that picks the library edge — the old example alone told the author to
+      // call a library run `authorizePayment`.
+      const contested = codeFor(stdout, "usecase.step-contested");
+      expect(contested.map((f) => /step (\d+)/.exec(f.message)?.[1])).toEqual(["2"]);
+      const message = contested[0]?.message ?? "";
+      expect(message).toContain("for example 'authorizePayment — runs the fraud rules'");
+      expect(message).toContain(
+        "a candidate that declares none of those is picked by opening with its own title instead — " +
+          "'Runs the fraud rules in process, as a library'",
+      );
+      expect(useCaseFindings(stdout)).toHaveLength(2);
+    } finally {
+      await p.destroy();
+    }
+  }, 60_000);
 });
 
 describe("usecase.step-unlinked — and the three guards that keep it honest", () => {

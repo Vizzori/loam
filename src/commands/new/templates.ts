@@ -134,6 +134,14 @@ export function deltaTemplate(featureId: string, touched: string[], created: str
       // gate refuses this exact string at archive, and a second spelling is
       // how a template rewording silently retires the check that guards it.
       lines.push(`    description '${SERVICE_DESCRIPTION_SENTINEL}'`);
+      // The binding to services/<id>/, as `loam seed` writes it and the adopt
+      // brief prescribes. Without it the element stood for its service only
+      // through its title, so the first thing an author does to a scaffold —
+      // give the product a human title — unbound it: the archive could no
+      // longer route the interior into the service's model, and the feature
+      // gate called specs/<id>/ a typo (`delta.service-unknown`) instead
+      // (a real fleet, 2026-12-11).
+      lines.push(`    metadata { service '${name}' }`);
       lines.push("  }");
     }
     lines.push("");
@@ -168,8 +176,11 @@ export function deltaTemplate(featureId: string, touched: string[], created: str
 specification {
   element softwareSystem
   // The kinds the edges below draw, declared so this file parses alone. The
-  // fleet map declares the same ones; the archive copies an edge, never this
-  // block (\`delta.specification-not-merged\` names a kind the map lacks).
+  // fleet map must declare the same ones: add each it lacks, and each tag a
+  // flow in usecases/ carries that it lacks, to architecture/landscape.likec4's
+  // specification in this same change — one it already declares is a
+  // duplicate. The archive copies an edge, never this block
+  // (\`delta.specification-not-merged\` names a kind the map lacks).
   relationship calls
   tag ${featureId}
 }

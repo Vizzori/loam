@@ -353,6 +353,67 @@ describe("a feature-local flow covers the promise the same feature adds", () => 
     // so the refusal that means "loam could not read the flows" must stay quiet.
     expect(issuesOf(refused.stdout, "usecase.flow-invalid").length, refused.stdout).toBe(0);
   });
+
+  /**
+   * The same clause, for the two other reasons the flow half goes unchecked.
+   * It used to carry the raw text of whatever stopped the read — the parser's
+   * errors, or the whole message of the merge refusal — spliced in mid-sentence
+   * and followed by "so a `#req-` claim could not be resolved either way", so a
+   * walk read "Declare `relationship calls` … in this change or before it, so a
+   * `#req-` claim could not be resolved either way": the remedy, inverted, and
+   * a second copy of a finding printed right beside it.
+   */
+  it("when the flows did not parse, names usecase.flow-invalid instead of splicing in the parser's text", async () => {
+    const p = await project(
+      withPromise({ [`${FEAT_DIR}/usecases/checkout.likec4`]: flow(LIVING_HOP, ["cap-checkout", "req-CHK-UNDECLARED"]) }),
+    );
+    const refused = await runLoam(p.workDir, "archive", FEAT, "--json");
+    expect(refused.code, refused.out).toBe(1);
+    expect(issuesOf(refused.stdout, "usecase.flow-invalid").length, refused.stdout).toBe(1);
+    const found = issuesOf(refused.stdout, "capability.uncovered");
+    expect(found.length, refused.stdout).toBe(1);
+    expect(found[0]!.message).toContain("NOT checked");
+    expect(found[0]!.message).toContain("usecase.flow-invalid");
+    expect(found[0]!.message).not.toContain("Could not resolve reference");
+  });
+
+  it("an undeclared tag on a feature's flow says where the declaration goes — in the message the archive prints", async () => {
+    // A walk got the bare "Could not resolve reference to Tag named '#cap-checkout'"
+    // and had to find out that the tag goes in the LIVING map's specification,
+    // in the same change: delta.likec4's specification is never merged.
+    const p = await project(
+      withPromise({ [`${FEAT_DIR}/usecases/checkout.likec4`]: flow(LIVING_HOP, ["cap-checkout", "req-CHK-UNDECLARED"]) }),
+    );
+    const refused = await runLoam(p.workDir, "archive", FEAT, "--json");
+    expect(refused.code, refused.out).toBe(1);
+    const [invalid] = issuesOf(refused.stdout, "usecase.flow-invalid");
+    expect(invalid?.message).toContain("Could not resolve reference");
+    expect(invalid?.message).toContain("declare `tag req-CHK-UNDECLARED`");
+    expect(invalid?.message).toContain("architecture/landscape.likec4");
+    expect(invalid?.message).toContain("delta.likec4");
+  });
+
+  it("when the C4 merge was refused, says so in one clause instead of repeating the refusal", async () => {
+    const p = await project(
+      withPromise({
+        // The delta draws a relationship kind the living map does not declare:
+        // the merge it previews is refused before any flow is read.
+        [`${FEAT_DIR}/delta.likec4`]: DELTA.replace("tag FEAT-1\n", "tag FEAT-1\n  relationship calls\n").replace(
+          "paymentService -> splitService",
+          "paymentService -[calls]-> splitService",
+        ),
+        [`${FEAT_DIR}/usecases/checkout.likec4`]: flow(LIVING_HOP, ["cap-checkout", "req-CHK-ONCE"]),
+      }),
+    );
+    const refused = await runLoam(p.workDir, "archive", FEAT, "--json");
+    expect(refused.code, refused.out).toBe(1);
+    expect(issuesOf(refused.stdout, "delta.specification-not-merged").length, refused.stdout).toBe(1);
+    const found = issuesOf(refused.stdout, "capability.uncovered");
+    expect(found.length, refused.stdout).toBe(1);
+    expect(found[0]!.message).toContain("NOT checked");
+    expect(found[0]!.message).not.toContain("never copies a specification declaration");
+    expect(found[0]!.message).toContain("does not merge");
+  });
 });
 
 /**

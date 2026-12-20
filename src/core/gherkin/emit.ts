@@ -17,6 +17,7 @@ import type { FeatureEntry } from "../repo/entries.js";
 import type { FleetContext } from "../fleet-context.js";
 import type { DocsDir } from "../kernel/ids/dirs.js";
 import type { PathableService } from "../kernel/ids/service.js";
+import { pathSlug } from "../kernel/text/slug.js";
 import { type ScenarioAxis } from "./digest.js";
 import { gherkinStampLine, scenarioDigest, scenarioDigestTag } from "./stamp.js";
 
@@ -29,36 +30,24 @@ export function axisLabel(axis: SpecAxis): "business" | "arch" {
 }
 
 /**
- * A requirement name as a file name: lowercase, every non-letter/digit run one
- * hyphen, edges trimmed.
+ * A requirement name as a file name: `pathSlug`'s rule (core/kernel/text/
+ * slug.ts), which `loam new` names a feature directory by too.
  *
- * The keep-set is `\p{L}\p{N}`, not `[a-z0-9]`, because an ASCII-only slug is
- * not a slug of a non-Latin fleet — it is the empty string. Every requirement
- * written in Chinese, Japanese, Korean, Greek, Cyrillic or Hebrew slugged to
- * nothing, fell back to `requirement`, and the whole service's suite came out
- * as `requirement.feature`, `requirement-2.feature`, … : file names that name
- * nothing, in the one place the mapping is supposed to be legible. So letters
- * of every script survive as themselves.
+ * That rule keeps letters of every script, not `[a-z0-9]`, because an
+ * ASCII-only slug is not a slug of a non-Latin fleet — it is the empty string.
+ * Every requirement written in Chinese, Japanese, Korean, Greek, Cyrillic or
+ * Hebrew slugged to nothing, fell back to `requirement`, and the whole
+ * service's suite came out as `requirement.feature`, `requirement-2.feature`,
+ * … : file names that name nothing, in the one place the mapping is supposed to
+ * be legible. Its module says why Latin accents fold and nothing else does.
  *
- * Accents are folded rather than kept, and that is the reason for NFKD first:
- * decomposing splits `é` into `e` + a combining acute, and dropping the
- * combining marks (`\p{M}`) leaves `e`. Without the fold `émojis` and `emojis`
- * would be two files that look identical in a directory listing — and on a
- * filesystem that normalises names (APFS, and HFS+ before it) they would be one
- * file, silently, with the second emission overwriting the first.
- *
- * A name this still leaves empty (all punctuation or emoji) falls back to
+ * A name the rule leaves empty (all punctuation or emoji) falls back to
  * "requirement" and lets the collision counter number it. Runs collapse to a
  * SINGLE hyphen, which is what keeps the `arch--` prefix an axis marker no
  * business slug can spell.
  */
 export function slugOf(name: string): string {
-  const s = name
-    .normalize("NFKD")
-    .replace(/\p{M}+/gu, "")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
-    .replace(/^-+|-+$/g, "");
+  const s = pathSlug(name);
   return s.length > 0 ? s : "requirement";
 }
 
@@ -124,6 +113,9 @@ type Rendered = Pick<PlannedFeature, "content" | "digests" | "stepless" | "malfo
  * slug can ever begin `arch--`. Two requirements slugging identically are
  * disambiguated in document order: the first keeps the bare slug, later ones
  * take `-2`, `-3`, … (counting up past any name that already owns the suffix).
+ * `opts.living` makes a feature scope number like the living one (`fileNames`).
+ * Without it a feature scope numbers its delta alone, which only a caller that
+ * reads `content` and never `fileName` may use.
  *
  * Tags ride the `Feature:` line and are inherited by every scenario in the
  * file: `@<FEAT>` in feature mode (living emissions carry no feature tag),
@@ -135,16 +127,12 @@ type Rendered = Pick<PlannedFeature, "content" | "digests" | "stepless" | "malfo
  */
 export function planEmission(
   byAxis: ByAxis,
-  opts: { service: string; featureTag?: string; version: string },
+  opts: { service: string; featureTag?: string; version: string; living?: ByAxis },
 ): PlannedFeature[] {
-  const used = new Set<string>();
   const out: PlannedFeature[] = [];
   for (const { axis, reqs } of byAxis) {
-    for (const r of reqs) {
-      const base = (axis.key === "archSpec" ? "arch--" : "") + slugOf(r.name);
-      let fileName = `${base}.feature`;
-      for (let n = 2; used.has(fileName); n += 1) fileName = `${base}-${n}.feature`;
-      used.add(fileName);
+    const living = opts.living?.find((l) => l.axis.key === axis.key)?.reqs;
+    for (const { requirement: r, fileName } of fileNames(axis, reqs, living)) {
       const tags = [
         ...(opts.featureTag === undefined ? [] : [`@${opts.featureTag}`]),
         ...(axis.key === "archSpec" ? ["@architecture"] : []),
@@ -154,6 +142,86 @@ export function planEmission(
     }
   }
   return out;
+}
+
+/**
+ * One axis's file names, paired with the requirements they are for, in
+ * `reqs` order. The axis prefix keeps the two axes apart, so each axis
+ * numbers on its own.
+ *
+ * Without `living` this is the scope numbering itself, which is the living
+ * run's. A feature scope cannot number only its own delta. The `-2` counter
+ * depends on which names come first, so "Authorize a payment!" took the bare
+ * `authorize-a-payment.feature` in a feature that changes only it. In the
+ * living suite that file belongs to "Authorize a payment", and the feature
+ * run overwrote it. So a feature scope numbers every living requirement first
+ * and gives each of its own the name of the living requirement it selects.
+ * Selection follows the merge (`../document/apply.ts`, which points back
+ * here): the `Requirement-ID` when the delta gives one, the exact heading
+ * otherwise, the first match either way. That holds for ADDED as well, which
+ * the merge lets replace an existing requirement. Like the merge, it selects
+ * among the requirements as the delta's earlier ADDED and MODIFIED entries
+ * left them: renamed by an earlier entry, a requirement answers to its new
+ * heading only, and one an earlier entry appended can be selected too. A
+ * REMOVED entry never reaches it (the caller keeps ADDED and MODIFIED only),
+ * so a requirement the delta both removes and changes keeps its living name
+ * here, where the merge drops it or appends it again. A requirement that
+ * selects nothing numbers on past every living name. That is where the merge
+ * appends it, and no living requirement holds that name when the run reads
+ * the living spec.
+ *
+ * Nothing refuses a delta that selects one requirement twice. Each entry
+ * still gets a file of its own, so the run never writes one file twice. The
+ * requirement's name goes to the LAST entry, whose words the merge keeps in
+ * its place, and the earlier ones number past every other name.
+ *
+ * The numbering is the living one as the feature's run reads it. Any
+ * archive, this feature's own included, that adds, removes or renames a
+ * requirement in the same `-N` sequence (one that slugs alike, or whose own
+ * slug is a numbered name of it, as "Capture a payment 2" holds
+ * `capture-a-payment-2.feature`) can renumber it. After this feature's own
+ * archive, the next living run renames the files. While the feature is in
+ * flight, only its next `loam gherkin <FEAT>` moves its file: a living run
+ * keeps an in-flight file under the name it has. When another feature's
+ * archive has given that name to another requirement, the living run keeps
+ * the file for that requirement too, writes nothing for it and deletes a
+ * file it had under another name (`gherkin.missing`), until this feature's
+ * run or archive and the living run after it.
+ */
+function fileNames(
+  axis: SpecAxis,
+  reqs: Requirement[],
+  living: Requirement[] | undefined,
+): Array<{ requirement: Requirement; fileName: string }> {
+  const prefix = axis.key === "archSpec" ? "arch--" : "";
+  const used = new Set<string>();
+  const next = (name: string): string => {
+    const base = prefix + slugOf(name);
+    let fileName = `${base}.feature`;
+    for (let n = 2; used.has(fileName); n += 1) fileName = `${base}-${n}.feature`;
+    used.add(fileName);
+    return fileName;
+  };
+  if (living === undefined) return reqs.map((r) => ({ requirement: r, fileName: next(r.name) }));
+  // One slot per requirement of the spec the merge is building: its file
+  // name, the heading and id it carries after the entries read so far, and
+  // the entry that holds it. The id never changes: an entry that selects by
+  // Requirement-ID selects an equal one, and an entry written by heading
+  // alone keeps the requirement's id, as the merge's `inheritedId` does.
+  type Slot = { name: string; readonly id: Requirement["id"]; fileName: string; holder?: Requirement };
+  const slots: Slot[] = living.map((l) => ({ name: l.name, id: l.id, fileName: next(l.name) }));
+  for (const r of reqs) {
+    const slot = slots.find((s) => (r.id === undefined ? s.name === r.name : s.id === r.id));
+    if (slot === undefined) {
+      slots.push({ name: r.name, id: r.id, fileName: next(r.name), holder: r });
+    } else {
+      slot.name = r.name;
+      slot.holder = r;
+    }
+  }
+  const held = new Map<Requirement, string>();
+  for (const s of slots) if (s.holder !== undefined) held.set(s.holder, s.fileName);
+  return reqs.map((r) => ({ requirement: r, fileName: held.get(r) ?? next(r.name) }));
 }
 
 /**

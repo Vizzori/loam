@@ -18,11 +18,11 @@ acceptance tests, and implementation evidence remain ordinary files in repositor
 state inside a service. The CLI is small enough to audit, and every writer — not only archive — now
 commits through a locked, journaled transaction that a crash cannot leave half-applied.
 
-The tree contains **594 TypeScript modules in 187 source packages**, with an acyclic package graph
+The tree contains **615 TypeScript modules in 195 source packages**, with an acyclic package graph
 checked by
 [scripts/package-graph.mjs](https://github.com/Vizzori/loam/blob/main/scripts/package-graph.mjs). The
 CLI exposes **32 commands** from [src/cli.ts](https://github.com/Vizzori/loam/blob/main/src/cli.ts),
-and the suite stands at **229 test files**. Those four counts are deliberately stated OUTSIDE the
+and the suite stands at **234 test files**. Those four counts are deliberately stated OUTSIDE the
 dated snapshot below: each derives from the tree in one readdir, so
 [test/docs-facts.test.ts](https://github.com/Vizzori/loam/blob/main/test/docs-facts.test.ts) grades
 them live and this paragraph cannot quietly trail the code the way its predecessor did.
@@ -289,6 +289,78 @@ and the report ordinal, the pair opening the 2026-09-04 group — landed togethe
 change built as four disjoint workstreams and gated as one; the three before them — the edgeless
 brief, the intra-service use case, and the styling paragraph under the generated views — landed
 together in `0eaa101` the same way.
+
+#### A dormant flow — `#dormant` on a use case, with a `Dormant:` line saying why
+
+**Decided by the maintainer on 2026-12-19.** **The evidence.** A team that keeps one LikeC4 flow
+diagram per service reported checking each flow of a service it was about to rewrite against a day
+of production logs, the broker's counters in Prometheus and the code of the service that should
+have sent the commands: nine of fifteen flows had not run for years, the rewrite ported the six
+that had, and the diagram kept the nine marked unused, with the reason (Habr, article 1120968,
+2026-12-16). loam could not say that. Every graded flow read as a live sequence to every brief, so
+an agent planning a change over such a service carried the dead ones into the work, and
+`useCases.redraw` asked for dead flows to be redrawn.
+
+**The options weighed.** `metadata { dormant '…' }` on the view is what the shape asks for, and
+LikeC4 refuses it — `metadata` inside a `dynamic view` is a parse error at the 1.61.1 pin, as on a
+step. A `dormant.yaml` beside the flows would be a second list of view ids to drift from the
+diagrams, and a reason the renderer never shows. Suspending a dormant flow's grades would let a hop
+that no longer matches the model pass because nobody calls it, while the code it draws still
+exists. A reserved `dormant-` prefix would make dormancy an opt-in, which it is not: it qualifies a
+use case that opted in some other way.
+
+**What landed.** `#dormant` among a use-case view's tags, and a `Dormant: <why, since when, and the
+evidence>` line in its `description` — both visible in the renderer, so the verdict travels with
+the diagram. One warning, `usecase.dormant-unexplained`, for the tag without the line, at every
+scope that grades flows; the flow's other grades are untouched. One payload key, `dormant:
+{reason}`, on a dormant flow in the lists of `loam context`, `loam delta` (the fleet and feature
+flows, each hop's inside, `redraw`) and `loam status <FEAT>` — and a `DORMANT — <reason>` line
+beside the flow in the text of all three. The claim is authored and never
+checked; loam sees no production, and the agent pages say to mark a flow only on evidence a person
+gives.
+
+**Left open, on purpose.** The landscape `loam init` and `loam seed` write does not declare
+`tag dormant`: a changed stub must be frozen as a new legacy generation so `loam seed` still
+recognises an untouched map, and one declaration line is cheaper for the fleet that needs it. No
+listing answers "which flows are dormant" across the fleet, `keptBy` still counts a dormant flow as
+keeping its promise, `loam list suites` still counts its services, and nothing reads production evidence — each waits for a reader who needs it.
+
+#### Standalone JSON Schema documents are contracts — `schemas/<name>.schema.json`
+
+**Decided by the maintainer on 2026-12-11.** **The evidence.** A CLI or library whose contract is a
+JSON document had nowhere to put it. A command's `--json` output, a review verdict file, a job or
+configuration file one service writes and another reads: none of them is an operation or a message,
+so neither `openapi.yaml` nor `asyncapi.yaml` holds it, and a docs repo describing such a family
+of tools could only mention the shape in prose that nothing grades. The products this repository
+belongs to are exactly such a family, and their contracts are exactly these documents.
+
+**What landed.** A service publishes one JSON Schema per file under `schemas/<name>.schema.json`
+(drafts 2020-12, 2019-09 and draft-07, `$schema` required). `loam validate --service` grades the
+documents and every join to them: `schema.invalid`, `schema.id-duplicate`, `schema.ref-unresolved`
+(every `$ref` resolves inside the docs repo, never over the network), `spine.schema-undefined` and
+the ok `schema.valid`. The corpus names a schema by one token, `<service>/<name>`, on an edge's
+`metadata { schema }` and on a requirement's `Schemas:` line. A feature changes a schema by whole
+files under `specs/<svc>/schemas/` — create, replace, or retire with `{ "x-loam-remove": true }` —
+graded in the tree the archive would leave, with `schema.remove-target-missing` and
+`schema.remove-consumed` added for the retirement; `archive` copies the bytes and `unarchive`
+restores them. `show` lists a service's schemas, and the `adopt` brief names the slot as optional.
+SCHEMA.md's "The document-contract axis" is the rule.
+
+**Deliberately left out, each a candidate for `## Later` once a fleet asks for it:**
+
+- **Breaking-change detection between versions.** A replacement is graded for shape and references
+  only; a removed property, a narrowed type or a newly required field is not reported. It needs a
+  comparison of two schema documents that is honest about what JSON Schema can express, which is a
+  design of its own.
+- **Baseline pins on a replacement**, the `x-loam-based-on` discipline the OpenAPI and AsyncAPI
+  deltas carry. Without it, two features in flight replacing one schema are not detected as a
+  conflict, and the second archive overwrites the first; `loam dependencies` does not see the pair.
+- **The `*-pending` softening.** A token naming a schema another feature in flight creates is
+  `spine.schema-undefined` rather than a pending warning; archive the creating feature first.
+- **YAML schemas, a nested `$id` that changes the base URI, and `$dynamicRef`/`$recursiveRef`
+  targets.** Not read, not followed, and said so in SCHEMA.md.
+- **`loam diff` and `loam list`.** Neither reports schemas yet; `loam status` reports their
+  findings among its `checks` issues, with no artifact row of their own.
 
 #### A fleet flow keeps an architectural obligation — `#obl-<id>` on a `dynamic view`
 
@@ -1053,6 +1125,41 @@ item gets promoted — it went from here to `## Now` and from there to
   it. If same-service conflicts become routine — the current trigger in [SCHEMA.md](SCHEMA.md) is
   weekly rather than monthly — evaluate that. Migration must
   preserve archive/undo, deterministic resolution, and readable plain files.
+- **Left open: what `loam diff --base` does not compare.**
+  Found 2026-12-11 walking one feature through loam in Ukrainian. The diff's documented scope (the
+  `loam diff` entry of `loam instructions loam-codes`) is per service: the `services/<id>/`
+  directory, `spec.md`'s living requirements, the OpenAPI operations, the AsyncAPI messages, and
+  another service's requirement naming one of them. It reads nothing else as a change: not the edges
+  of the `architecture/` project (a new call with its `metadata { op }`, a new publish or consume),
+  not the capability promises under `capabilities/`, not `arch.spec.md`'s requirements, not the
+  fleet flows under `architecture/usecases/`, and not `schemas/`. Only two of those are recorded as
+  deferred. `arch.spec.md` has a reason in `requirementsDiff` (two requirement namespaces double the
+  surface) and was, when found, the one entry of `notCompared`. `schemas/` is listed among the
+  JSON Schema axis's exclusions above. The other three were written down nowhere, and `notCompared`
+  is how a reader learns what a quiet diff means. Measured on a git copy of `examples/docs` before
+  the first step below: a branch that adds a `checkoutWeb -> paymentService 'Calls authorizePayment'`
+  edge carrying its `op`, a capability requirement and an `arch.spec.md` requirement printed
+  `no fleet-meaningful changes` and `(not compared: arch.spec.md requirements)`, and exited 0.
+  - **What it costs.** This is a reporting gap, not a gating one. The PR gate is
+    `validate --all --base`, which grades the joins of the edges a branch writes ("The spine lens" in
+    [SCHEMA.md](SCHEMA.md)), so a wrong new edge still fails there. What is lost is the review lens:
+    a docs-repo PR that only redraws the fleet or adds promises reads to its reviewer as one that
+    changed nothing.
+  - **The silence is honest now; the comparisons are not built.** The first step landed the same
+    day: `notCompared` names every family the diff does not read as a change — the five above, and
+    obligations and permissions, service models and flows, `health.yaml`/`steps.yaml`, prose,
+    features in flight and archived (verification records included), subsystem placement, UI
+    page-specs and the files loam writes — and the human view prints them one per line. It is the complement of what the diff compares, so a
+    family the diff learns to compare leaves the list in the same change. Comparing any of them is
+    separate work, and each is a family of new stable `diff.*` codes:
+    - edges added and removed over the `architecture/` project, keyed the way the spine join keys
+      them;
+    - capability requirements, keyed like `spec.md`'s;
+    - `arch.spec.md`'s inventory, which the deferral above already reasons about;
+    - fleet flows by view id.
+    Each one waits for a reviewer who missed such a change because `loam diff` was quiet, or a
+    pilot asking for it. Until then the gate covers correctness, and the honest `notCompared`
+    covers the reader.
 - **Authored business axis — PROMOTED 2026-08-27, and landed in full; see
   [Recently landed](#recently-landed).** The gate asked for evidence of authorship: analyst edits
   appearing in `services/*/spec.md` history, or capability-level requirements accumulating as prose
@@ -1063,6 +1170,67 @@ item gets promoted — it went from here to `## Now` and from there to
   `capabilities.yaml` plus an `intent.md` that is archived with its feature. No living
   business-level document existed at any altitude. The full gated text, including the four sub-items
   and the cascade it follows, is in this file’s history (`git show 53c762a:ROADMAP.md`).
+
+- **Traps one feature walk left open (2026-12-11).** A team walking one feature from checkout-web
+  to payment-service through loam (in Ukrainian — the walk that also left the `loam diff --base`
+  gap above open) hit the traps below. The defects and the prose traps that fit the
+  frozen contract are fixed in this release's [Unreleased] entries; these need a new code, a new flag, a
+  changed documented rule or an exit-code move, so each waits for a second fleet to name it:
+  - **`api.response-ungoverned` is graded at service scope only** (`commands/validate/checks/requirements.ts`),
+    so a feature adding an operation whose response nothing governs validates clean and the fleet
+    warns after the archive. Predicting it on the feature target is a new feature-arm grade.
+  - **A service repository reads whichever docs branch is checked out**, and nothing says which:
+    `verify` and `gherkin` from a service repo on the wrong docs branch report a missing feature or
+    `gherkin.orphaned`, `loam gherkin --service` there deletes that feature's committed
+    `.feature` files, and `loam gherkin <FEAT>` for another feature sharing one of its requirements
+    overwrites that feature's file under the planned name or deletes it under any other name — all
+    at exit 0 (printed, recoverable from git), because "in flight" is judged against the docs
+    checkout. Naming the docs branch and commit in those refusals is prose; reading a
+    named docs ref is a flag. Beside it, `verify --service` records `docsCommit` as the docs HEAD
+    even when the checklist came from uncommitted docs edits — a docs-side dirty marker is an
+    additive key, and the done-check wording ("the docsCommit that checklist was derived from")
+    should then say HEAD.
+  - **`loam new` never extends a feature.** The refusal now names the files to write by hand; an
+    `--add` that scaffolds `specs/<svc>/` into an existing feature is a new flag (add-command).
+  - **A federated report path must be spelled canonically.** `--results ./build/r.json`, a
+    backslash spelling and an in-repo absolute path are refused; the refusal now gives the spelling
+    to pass. Normalising them before the portable check (and recording the normalised spelling)
+    moves those inputs from exit 1 to 0.
+  - **A fleet flow may carry its own `specification` block**, and the archive copies it into
+    `architecture/usecases/` whole, where a later declaration of the same tag in the map is a
+    duplicate. A warning on a `features/<FEAT>/usecases/*.likec4` that declares anything is a new
+    code; the flow-invalid hint now sends the declaration to the map.
+  - **`loam status` reads `openapi.yaml` as "not owed" while the living contract lacks the
+    operation the feature governs** — the documented rule (WORKFLOW.md, the artifact graph: owed
+    only when the living docs hold no contract), pinned by test/status.test.ts, beside the gating
+    `c4-api.op-undefined`. Owing the file per operation changes that rule.
+  - **The archive's Purpose-not-merged note** is text-only and fires even when the delta's Purpose
+    is identical to the living one.
+  - **`validate --all --base` still misses** a change to a per-service `likec4.config.json` (its
+    grades ride the landscape target) and `service.id-invalid` for a directory whose name is not
+    an id (the service target's own errors still exit 1). Keying each on its file is the shape.
+  - **`loam explain` places four landscape codes under `validate --service`** —
+    `obligation.invalid`, `capability.requirement-service-scoped`, `glossary.unlinked` and
+    `permissions.unenforced` sit in the fix table's service section, so explain says "when `loam
+    validate --service <id>` reports it" and its `--json` `scope` is `--service <id>`. Moving them
+    changes that value.
+  - **A comma list is refused with the grammar alone** for capability ids and `--modifies`; the
+    service-id lists now say to repeat the flag.
+- **Left open: an in-flight `.feature` file the living numbering hands to another requirement
+  (2026-12-12).** A feature run now names its files as the living run numbers them, but only as the
+  living spec stands when it runs. When another feature's archive gives the in-flight file's name to
+  another requirement (one it adds, like `Capture, a payment` beside the feature's
+  `Capture; a payment`, or, by removing or renaming one ahead of it, a living requirement that had a
+  file), the living run keeps the file for that requirement too (`kept`, exit 0), writes nothing for
+  it and deletes the file it had. `gherkin.missing` then names `loam gherkin --service <id>`, which
+  clears it only after the feature's own `loam gherkin <FEAT>` or its archive. The CHANGELOG and
+  SCHEMA state this. Fixing it is a contract move either way: a living run that numbers past names
+  an in-flight file holds changes `files[].path` for a living requirement, and a distinct `kept`
+  reason or a hint that names the holding feature needs validate to plan names it does not plan
+  today. Beside it, already in alpha.22: two features in flight whose different ADDED requirements
+  slug alike both number to the same name, and the second refuses with `gherkin-conflict`. Since the
+  file-under-any-name fix, that refusal's text says the two share a requirement (alpha.22's said a
+  file name). Each waits for a team that meets it.
 
 Exit criteria for promoting a Later item:
 

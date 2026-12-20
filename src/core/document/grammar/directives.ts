@@ -18,15 +18,16 @@ import {
   CAPABILITY_LINE_RE,
   REALIZES_LINE_RE,
   REQUIREMENT_ID_LINE_RE,
-  type Requirement,
-} from "../spec.js";
+  SCHEMAS_LINE_RE,
+} from "./lines.js";
+import type { Requirement } from "../spec.js";
 
 /**
  * Every body-line directive the requirement grammar recognises, as the patterns
  * that recognise them.
  *
- * The REGEXES are the recognition half and they are not a copy: three are the
- * exported constants `core/document/spec.ts` owns, and the rest are the same
+ * The REGEXES are the recognition half and they are not a copy: five are the
+ * exported constants `./lines.ts` owns, and the rest are the same
  * literals `core/document/parse.ts` matches with. Recognition therefore cannot
  * drift into calling a real directive unknown.
  *
@@ -45,6 +46,7 @@ const DIRECTIVE_PATTERNS: readonly RegExp[] = [
   /^\s*Publishes?:\s*(.+?)\s*$/i,
   /^\s*Consumes?:\s*(.+?)\s*$/i,
   /^\s*Requires?:\s*(.+?)\s*$/i,
+  SCHEMAS_LINE_RE,
 ];
 
 /** The canonical spelling of each directive — what a near miss is measured against. */
@@ -58,6 +60,7 @@ export const DIRECTIVE_NAMES: readonly string[] = [
   "Publishes",
   "Consumes",
   "Requires",
+  "Schemas",
 ];
 
 /** A body line that LOOKS like a directive: a short capitalised key, a colon, a value. */

@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
-const MIN_NODE = [22, 22, 3];
+const MIN_NODE = [22, 23, 3];
 const MIN_NPM = [11, 5, 1];
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
@@ -107,7 +107,7 @@ if (!workflowCommit || artifact.sourceCommit !== workflowCommit) {
 if (!process.env.ACTIONS_ID_TOKEN_REQUEST_URL || !process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN) {
   throw new Error("GitHub OIDC request context is unavailable");
 }
-if (!atLeast(tuple(process.versions.node), MIN_NODE)) throw new Error(`Node ${process.versions.node} is below 22.22.3`);
+if (!atLeast(tuple(process.versions.node), MIN_NODE)) throw new Error(`Node ${process.versions.node} is below 22.23.3`);
 const npm = spawnSync(npmCommand, [...npmPrefix, "--version"], { encoding: "utf8" });
 const npmVersion = npm.stdout?.trim() ?? "";
 if (npm.status !== 0 || !atLeast(tuple(npmVersion), MIN_NPM)) throw new Error(`npm ${npmVersion || "unavailable"} is below 11.5.1`);

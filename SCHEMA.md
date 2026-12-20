@@ -79,6 +79,7 @@ docs/
     arch.spec.md                     living ARCHITECTURE requirements (outbox, retries, alerts; Covers:)  [authored]
     openapi.yaml                     API contract                        [adopt / authored]
     asyncapi.yaml                    async contract (AsyncAPI 3)         [adopt / authored]
+    schemas/<name>.schema.json       document contracts (JSON Schema 2020-12/2019-09/draft-07), one per file  [adopt / authored, opt-in]
     usecases/<name>.likec4           optional flows INSIDE this boundary — dynamic views over its containers, graded when tagged #req- (any .likec4 beside model.likec4 is read the same way)  [authored, opt-in]
     adrs/NNNN-*.md                   MADR decisions                      [adopt-seed / authored]
     runbook.md                       operational runbook                 [adopt-draft / authored]
@@ -92,6 +93,7 @@ docs/
     specs/<svc>/arch.spec.md         architectural requirement delta, same algebra  [authored]
     specs/<svc>/openapi.yaml         only the endpoints it adds/changes/removes  [authored]
     specs/<svc>/asyncapi.yaml        only the event slots it adds/changes/removes  [authored]
+    specs/<svc>/schemas/<name>.schema.json  a whole document contract it creates or replaces; `{ "x-loam-remove": true }` retires one  [authored]
     specs/<svc>/usecases/<name>.likec4  a flow INSIDE that service it brings — or, under the living file's name, replaces; holding only comments, retires  [authored]
     capabilities/<cap>/spec.md       capability delta, same requirement grammar  [authored]
     glossary/<term>.md               a word this feature brings with it; create-only  [authored]
@@ -862,6 +864,7 @@ committing. Archive snapshots survive any of this: a keyed (version 3 or 4) snap
 | Service identity | `services/<svc>/`, `loam.json.service` | LikeC4 element metadata and feature deltas | service id / `metadata { service }` |
 | Synchronous operation | LikeC4 edge `metadata { op }` | requirement `Operations:` and provider OpenAPI | exact `operationId` |
 | Asynchronous message | LikeC4 edge `publishes` / `consumes` | requirement `Publishes:` / `Consumes:` and AsyncAPI 3 operation/message | exact message id |
+| Document contract | `services/<svc>/schemas/<name>.schema.json` (JSON Schema) | LikeC4 edge `metadata { schema }` and requirement `Schemas:` | `<service>/<name>` — the owner's id and the file name before `.schema.json` |
 | Architecture coverage | arch requirement `Covers:` | C4 element/edge or `health.yaml` signal | element/edge id, `alert:<id>`, `sli:<id>` |
 | Authorization | requirement `Requires:` | `architecture/permissions.yaml` | `<subject>/<permission>` |
 | Architectural obligation | `#obl-<id>` on a fleet-map element, edge or deployment object, or on a fleet `dynamic view` (applied to the relationship behind each of its hops) | `architecture/obligations.yaml`; met by an arch requirement's `Covers:` | the declared obligation id, verbatim — letters, digits, `_` and `-` only |
@@ -893,6 +896,7 @@ direction.
 | Review order (`loam list --review-order`) | a plain edge is a call, so its source depends on its target; a `consumes` edge is a delivery, so its target depends on its source | the dependency is counted backwards |
 | Use-case hops (`dynamic view`) | each hop backed by a relationship drawn the same way | `usecase.step-unbacked`; a reply hop is written `<target> <- <source>` and is looked up under the call it answers |
 | `Covers:` edge entries | `a -> b` names the edges from `a` to `b` | `covers.unknown` |
+| The document spine, `metadata { schema }` | either way: the token names its owner, so nothing is read off the arrow. Draw it the way the document travels, writer `->` reader | the same grade — `spine.schema-undefined` is filed on the owner the token names |
 
 **Infrastructure** here is an element whose kind, or an ancestor's, is one of `database`, `queue`,
 `topic`, `cache` or `bucket`, and which stands for no service: a table nested in a `database` is
@@ -1333,6 +1337,49 @@ governs — and keep a business journey that happens to cross it as a flow of it
   obligation is applied on the fleet map and met by the arch requirement whose `Covers:` names it;
   the flow beside the model that shows how keeps that requirement with `#req-<Requirement-ID>`.
   The view stays a use case and its hops are graded.
+
+**A flow production no longer runs is dormant: `#dormant` on the view, and a `Dormant:` line
+saying why.** A diagram that keeps every flow it ever drew reads, to every brief, as a set of live
+business sequences — and before a rewrite, a team that checked a service's fifteen flows against
+production found nine nobody had triggered in years. Marked, with the reason, the next reader does
+not re-derive the verdict, and an agent planning work over the service does not port what nobody
+runs. The mark is `#dormant` among the view's tags; the reason is a line of its `description`:
+
+```likec4
+dynamic view uc_process_return {
+  #req-RET-PROCESS #dormant
+  title 'Process a return'
+  description '
+    Refunds a returned order and restocks it.
+    Dormant: the shop stopped sending ReturnCommand in 2023-04 (a day of prod logs and the broker counters, 2026-12-17)
+  '
+  ...
+}
+```
+
+- **A tag plus a line, because LikeC4 offers nothing else on a view.** `metadata` inside a `dynamic
+  view` is a parse error, as on a step. The line is read like a requirement's body lines: its own
+  line, leading space ignored, the key matched without regard to case; the first non-empty one is
+  the reason, and text wrapped onto the next line is not read. `tag dormant` is declared where the view's other tags are — LikeC4 refuses an
+  undeclared tag.
+- **The tag is the only switch, and it opts nothing in.** `dormant` is not a reserved prefix: a view
+  is a use case through `#cap-`, `#req-`, `#suite-` or `#obl-` as before, and a `Dormant:` line on
+  a view without the tag is prose.
+- **Dormancy suspends no grade.** The code the flow draws still exists, so its hops are held to the
+  model and its tags resolved exactly as a live flow's are. Dormancy is a fact about production,
+  which loam never sees: it is an authored claim with the evidence its author names, never checked
+  and never upgraded — the same footing as `attested` in the verification record. So a dormant flow
+  still keeps the promise its tags claim (no `capability.requirement-unrealized`) and still counts in
+  its suite: `loam list suites` lists its services among those that must be up, and does not mark it.
+- `usecase.dormant-unexplained` (**warning**, never gates) is a `#dormant` flow with no non-empty
+  `Dormant:` line — at fleet scope, at service scope, and in the feature gate for a feature's own
+  `usecases/` and `specs/<svc>/usecases/` flows.
+- These lists carry **`dormant: {reason}`** on a dormant flow (`reason` is `null` when no line says
+  why) and nothing on any other: `loam context`'s `useCaseSteps` and `capabilities[].useCases`, `loam
+  delta`'s `useCases.flows`, `featureFlows`, the `flows` of each hop's `inside` and `redraw`, and
+  `loam status <FEAT>`'s `useCases.flows` and `useCases.featureFlows`. The text view of each prints
+  `DORMANT — <reason>` beside the flow. A dormant flow a feature makes untrue may be one to retire rather than
+  redraw: the slot's comments-only document retires it, as any other.
 
 **The fleet's domain vocabulary lives in `glossary/<term>.md`** — one FILE per term, nesting allowed
 (`glossary/payments/authorization.md` is the term `payments/authorization`), and no `glossary.yaml`
@@ -2114,7 +2161,123 @@ than a gap.** loam never validates that a payload schema is correct JSON Schema,
 correct anything: digests are content identity and every check joins on names. A fleet that wants
 payload validation runs an external validator (for example `@asyncapi/parser` in CI) over the same
 files, outside loam — no runtime dependency, and nothing in the lifecycle above depends on its
-verdict.
+verdict. A JSON document that is a contract in its own right, rather than a payload inside an
+AsyncAPI message, has an axis of its own, which does grade the schema's shape — the next section.
+
+### The document-contract axis (`schemas/<name>.schema.json`)
+
+Some contracts are neither a request nor a message: they are a JSON DOCUMENT one program writes and
+another reads. A CLI's `--json` output, a review verdict file, a job file a scheduler hands a
+runner, a configuration file a tool loads. The producer owns the shape, consumers build parsers
+against it, and a breaking edit hurts exactly as a removed operation does. This axis makes such a
+document a first-class contract, beside OpenAPI and AsyncAPI, with the same discipline: one file
+per contract in the publishing service's directory, one token the rest of the corpus joins on,
+whole-file deltas, and an archive that merges what the gate graded.
+
+**Where a schema lives.** `services/<svc>/schemas/<name>.schema.json`, flat, one JSON Schema per
+file. `<name>` is lowercase words joined by `-` or `.` (`review-verdict`, `job-config`). Discovery
+is the directory listing: there is no manifest. A `.json` file in `schemas/` not named
+`<name>.schema.json` is `schema.invalid`, so nothing that is not a contract hides there; a
+subdirectory or a non-JSON file is ignored. JSON only: a YAML schema is not read. `schemas/` is not
+an artifact that makes a directory a service — a service is still minted by `model.likec4`,
+`spec.md` and the other artifacts in the layout above.
+
+**Which drafts.** `$schema` is REQUIRED and names one of three: `https://json-schema.org/draft/2020-12/schema`,
+`https://json-schema.org/draft/2019-09/schema`, or `http://json-schema.org/draft-07/schema#` (`https`
+and a trailing `#` are accepted on each). A document without one, or naming draft-04 or draft-06,
+is `schema.invalid` and nothing else about it is graded: what a keyword means depends on the draft,
+so a document that does not say which is not a contract a consumer can compile. Beyond the draft,
+loam checks the SHAPE of every keyword it knows at every schema position — `type` names a JSON type,
+`required` lists names, `pattern` compiles, a schema position holds an object or a boolean, and
+array-form `items` is refused under 2020-12, where it is spelled `prefixItems`. This is a structural
+walk, not a meta-schema validation: loam carries no JSON Schema validator, because it adds no
+runtime dependency, and a keyword it does not know is left alone. A fleet that wants full
+meta-schema validation runs a validator over the same files in CI.
+
+**What `validate --service <id>` checks** (opt-in: a service that publishes none and names none is
+never graded here):
+
+| Code | Severity | When |
+|---|---|---|
+| `schema.invalid` | error | a document does not parse, is not an object, is misnamed, declares no draft loam reads, has a keyword of the wrong shape, or carries the feature-only `x-loam-remove` marker in the living tree |
+| `schema.id-duplicate` | error | two documents in the docs repo declare one root `$id` |
+| `schema.ref-unresolved` | error | a `$ref` resolves to nothing INSIDE the docs repo |
+| `spine.schema-undefined` | error | a `<service>/<name>` token names no published schema |
+| `schema.valid` | ok | every document in `schemas/` is clean; the message names the drafts read |
+
+**How a `$ref` resolves.** Inside the docs repo, never over the network. The reference is split at
+its first `#`. An empty URI part is the document itself. A URI that is absolute — written so, or
+made so by the document's absolute root `$id` — is looked up among the root `$id`s every published
+schema declares; when it is absolute AS WRITTEN and nothing declares it, it is unresolved, because a
+reference outside the docs repo is a contract the repo does not hold. Otherwise the URI is a file
+path relative to the referencing document, which must stay inside the docs repo and parse as JSON.
+The fragment is then a JSON Pointer (`#/$defs/finding`, percent-decoded, own members only) or a
+plain-name anchor (`$anchor`, `$dynamicAnchor`, or draft-07's `$id: "#name"`). Two things are
+deliberately not followed: a nested `$id` that changes the base URI partway down a document, and
+`$dynamicRef`/`$recursiveRef`, whose targets depend on the evaluation path. A document relying on
+either is graded on its literal references.
+
+**How the corpus names a schema.** By one token, `<service>/<name>` — the publishing service's id,
+then the file name without `.schema.json`, so `review-service/review-verdict` is
+`services/review-service/schemas/review-verdict.schema.json`. The owner is IN the token because the
+names a document contract wants (`config`, `report`, `job`) collide across services in a way an
+operationId or a namespaced message name does not, and because it makes every reference resolvable
+by reading one directory. `$id` is a different thing: it is what a `$ref` follows, chosen by the
+schema's author for validators, and loam never joins on it. The token appears in two places:
+
+- on the fleet map, on the edge the document travels: `metadata { schema 'review-service/review-verdict' }`;
+- in a requirement of the service that writes or reads it, a `Schemas:` line — `Schemas: review-service/review-verdict`,
+  a comma-separated list, in `spec.md` or `arch.spec.md` (`Schema:` reads the same, in any case).
+
+A token that names no published schema is `spine.schema-undefined` (error), with the nearest name or
+service when one is close. A requirement's line is graded on the service whose document carries it.
+An edge's token is graded on the owner the token names, when that is a fleet service — the HTTP
+spine's rule, where the provider sees every inbound link to its contract — and otherwise on the
+edge's source service, or its target when the source is no service.
+
+**How a feature changes a schema.** By whole files, the way a service's own flows travel and not the
+way an OpenAPI does: a JSON Schema has no slots a merge could walk, and a contract assembled from two
+authors' keywords is a contract neither wrote. Under `features/<FEAT>/specs/<svc>/schemas/`:
+
+- a name the service does not publish CREATES `services/<svc>/schemas/<name>.schema.json`;
+- a name it does publish REPLACES that file, byte for byte;
+- a document holding exactly `{ "x-loam-remove": true }` RETIRES it.
+
+`validate --feature` grades every delta against the tree the archive would leave — the living
+schemas with the feature's documents laid over them — so a document the gate passes is one the next
+`validate --all` passes:
+
+| Code | Severity | When |
+|---|---|---|
+| `schema.invalid` | error, never overridable | a delta document is not a schema the archive can copy, a retirement carries anything beside the marker, or a `.json` file is misnamed |
+| `schema.remove-target-missing` | error, never overridable | a retirement names a schema the service does not publish |
+| `schema.id-duplicate` | error | a created or replaced document's `$id` is declared by another schema the merge keeps |
+| `schema.ref-unresolved` | error | a delta's `$ref` resolves to nothing in the merged tree — or a replacement takes away what an UNTOUCHED schema `$ref`s |
+| `schema.remove-consumed` | error | a retired schema is still named after the merge: by an edge's `metadata { schema }`, a living requirement's `Schemas:` line the feature does not remove or rewrite, or another living schema's `$ref`. Fails closed: an unreadable map or spec counts as a consumer |
+| `spine.schema-undefined` | error | a requirement delta's `Schemas:` line or a tagged edge names a schema the merged tree would not publish |
+
+The two never-overridable codes are the ones where `--approve` could only make the archive write
+something wrong — a contract nothing can read, or a retirement that removes nothing. A schema-only
+service delta is a change in its own right: like a flow-only one, it owes no requirement, so an
+untouched `spec.md` beside it raises no `delta.no-requirements` and `loam status` does not ask for one.
+
+**What `archive` does.** It copies the bytes it graded — a creation or replacement is the feature's
+file verbatim, a retirement removes the living file — and prints one line per document
+(`schema: review-service/review-verdict — replaced services/review-service/schemas/review-verdict.schema.json`).
+The writes are in the same journaled plan as every other merge, so a failed commit rolls them back,
+and `unarchive` restores every byte through the archive's snapshot.
+
+**What the read commands print.** `loam show <svc>` lists the service's schemas (name, draft, `$id`;
+`--json` adds a `schemas` array of `{ name, path, valid, draft, id }`). `loam adopt` briefs
+`schemas/<name>.schema.json` as an optional artifact, never required — nothing on the map can prove
+a service owes one — with the grammar above and an example. `loam status` reports schema findings in
+its `checks` issues like every other coherence code; it has no artifact row per schema.
+
+**Not checked, and said so.** Whether a replacement is a BREAKING change — a field removed, a type
+narrowed, a property newly required — is not computed: two versions of a schema are compared as
+bytes, and the gate grades only that the new version is well-formed and that its references
+resolve. Nor does a replacement carry a baseline pin, so two features in flight replacing one schema
+are not detected as a conflict; the second archive overwrites the first. ROADMAP.md lists both.
 
 ### The authorization vocabulary (`architecture/permissions.yaml`)
 
@@ -2177,15 +2340,20 @@ the source for tests.
   `operationId` ↔ requirement `Operations:`). `loam archive` **blocks on the gating issues**.
   Severity and gating answer two different questions — severity says whether the *document* is valid
   (`validate` fails on errors), gating says whether the *merge* is safe — and they usually agree:
-  errors gate, warnings do not. Where they diverge, the finding says so (`gates` in `--json`); the
-  warn-that-gates set holds six codes today — `delta.requirement-not-merged` (the shape is legal
-  OpenSpec, but the merge would silently drop the requirement), `delta.baseline-missing` and
-  `openapi.baseline-missing` (an unpinned delta is the silent-rollback shape — the baseline bullets
-  below), `scaffold.placeholder` and `intent.empty` (an unedited scaffold must not become living
-  truth), and `delta.changes-nothing` (a feature that would merge nothing at all must not report a
-  merge) — each a legal document whose merge would publish, destroy or claim something nobody chose.
-  Advisory warnings are printed with the plan and never block. `--approve` overrides the gating
-  issues only, and names each one it overrode. An operation that is missing from the provider's
+  errors gate, warnings do not. Where they diverge, the finding says so (`gates` in `--json`, and
+  `(<code> · gates archive)` on the text line); the warn-that-gates set holds eleven codes today —
+  `delta.requirement-not-merged` (the shape is legal OpenSpec, but the merge would silently drop the
+  requirement), `delta.baseline-missing`, `openapi.baseline-missing` and `asyncapi.baseline-missing`
+  (an unpinned delta is the silent-rollback shape — the baseline bullets below),
+  `openapi.op-revived` and `asyncapi.slot-revived` (the merge would bring back what an archived
+  feature retired), `scaffold.placeholder` and `intent.empty` (an unedited scaffold must not become
+  living truth), `delta.changes-nothing` (a feature that would merge nothing at all must not report a
+  merge), `capability.uncovered` (a promise nothing realizes would land and never be mentioned
+  again) and `delta.element-pending` (the element it draws waits on another feature in flight) —
+  each but the last a legal document whose merge would publish, destroy or claim something nobody
+  chose; the last is an ordering wait. Advisory warnings are printed with the plan and never block.
+  `--approve` overrides the gating issues only — every warning above but `delta.element-pending`,
+  which only the other feature's archive clears — and names each one it overrode. An operation that is missing from the provider's
   OpenAPI but defined by another feature still in flight is graded down to a warning
   (`spec-api.op-pending` / `c4-api.op-pending`) naming that feature — archive it first — because the
   fix is ordering, not authoring.
@@ -2493,7 +2661,9 @@ because tests live with the code they gate. The output root is `<gherkinDir>/loa
 `gherkinDir` is an optional `loam.json` fact (default `features`, the cucumber convention; a
 non-string refuses the config like a malformed `docsDir`). The `loam/` subdirectory is loam's own
 derived space, and the ownership rule is absolute both ways: regenerating a scope rewrites that
-scope's files and deletes its orphans (reported), and loam never writes or deletes a byte outside
+scope's files and deletes its orphans (reported) — from a feature run, also an older copy of a
+requirement it writes, under another name and held by no feature in flight — and loam never
+writes or deletes a byte outside
 `loam/` — step definitions and hand-written features live outside it, untouched. An emission with
 nothing to emit creates nothing: an empty `loam/` would read as a whole suite gone missing.
 
@@ -2513,7 +2683,15 @@ digest:
 - file naming: `<slug>.feature` (business axis) / `arch--<slug>.feature` (arch axis) — flat and
   diffable. Slugs lowercase the name and collapse every non-alphanumeric run to one hyphen, so no
   business slug can ever begin `arch--`; requirements slugging identically are numbered in document
-  order (`retry.feature`, `retry-2.feature`);
+  order (`retry.feature`, `retry-2.feature`). A feature run names each file as the living run names
+  the requirement it changes, selected as the archive merge selects it (`Requirement-ID:`, else the
+  exact heading, among the requirements as the delta's earlier ADDED and MODIFIED entries left
+  them; a REMOVED entry is not read), and numbers one that selects nothing past every living name,
+  so when it runs a feature's file takes no other requirement's living file name. An archive that
+  adds, removes or renames a requirement in the same `-N` sequence (slugging alike, or slugging to
+  a numbered name such as `Retry 2`) can renumber the living suite: after the feature's own
+  archive the next living run renames the files, and while the feature is in flight its next run
+  moves its file;
 - steps: a scenario body line that is a list bullet (`-`, `*`, `+`) whose text — after stripping the
   marker and a `**bold**` wrapper around the keyword, trailing colon tolerated — opens with
   Given/When/Then/And/But (case-insensitive, so the OpenSpec `- **WHEN** ...` convention counts)
@@ -2593,7 +2771,7 @@ fires only where the repo is known AND `<gherkinDir>/loam/` exists — a service
 has not opted in, and stays quiet. The living specs are the reference; digests decide content,
 requirement names decide identity, and every comparison is axis-scoped (the two spec files are two
 namespaces: an arch scenario's integration test is not answered by a business `.feature` spelling
-the same words). Four warnings — never gates, `--strict` is the CI escalation — plus
+the same words). Five warnings — never gates, `--strict` is the CI escalation — plus
 `gherkin.current` (ok) when a suite exists and agrees:
 
 - `gherkin.missing` — a living scenario whose digest no stamped scenario carries: the suite has no
@@ -2608,13 +2786,21 @@ the same words). Four warnings — never gates, `--strict` is the CI escalation 
   weakened or inverted `Then`, an added step or scenario, or a `Background` above them all is named
   — none of which moves a digest. Scenarios are matched by digest across the whole emission, so a
   file renamed or moved by hand, or one whose requirement an in-flight delta renamed, is still
-  compared. Only a file stamped by the running version is compared (an older emitter's bytes are not
-  an edit; `gherkin.current` counts the files it skipped), a scenario whose digest moved is
+  compared. A file is compared whichever loam stamped it — the stamp line itself is not part of the
+  comparison — and only a file stamped by the running version is called edited; a scenario whose digest moved is
   `gherkin.stale`'s rather than an edit, and what no digest covers is not graded as one: a
   scenario's title, and the requirement's prose — the feature description, compared by structure
   only. An in-flight file is compared with its feature's delta. `loam verify --results` then refuses to confirm the edited scenarios.
   Step definitions are not compared: they are the team's code, and one that checks less than its
   step says stays invisible to this check.
+- `gherkin.other-version` — the same difference in a file ANOTHER loam version stamped. An emitter
+  change between two releases rewrites bytes nobody touched, so this is not called an edit; but a
+  hand edit under a stamp line rewritten to an older version reads exactly the same, so it is not
+  silence either. A file the two emitters agree on is not reported: an upgrade that left the
+  emitter alone fires nothing. `loam verify --results` withholds those scenarios as it does edited
+  ones, and one regeneration settles both questions. (Before this, a file stamped by any other
+  version was not compared at all, and the count of skipped files lived only in
+  `gherkin.current`'s message — which is not emitted beside any other finding.)
 
 A digest is content identity within an axis, deliberately: two identically-worded scenarios of one
 axis share one, and one stamped copy covers both. A file tagged with a feature still **in flight**
@@ -2624,10 +2810,24 @@ requirements, digests unchanged, and the same bytes grade current with no rewrit
 guards the writer too: a living-mode `loam gherkin` neither deletes NOR overwrites an in-flight
 file, even when a MODIFIED requirement's living emission collides with its filename — the file is
 reported as kept (`action: "kept"` under `--json`), because replacing it would silently revert the
-delta's wording mid-flight. An abandoned feature's tag names nothing active, so its files fall to
-`gherkin.orphaned` and regeneration removes them. Mid-flight, a MODIFIED requirement's reworded
-living scenarios do report `gherkin.missing` — the suite tests the delta's words while the living
-spec still promises the old ones; that is true, and archiving the feature clears it.
+delta's wording mid-flight. Both that exemption and `loam gherkin <FEAT>`'s `gherkin-conflict` find
+the in-flight file by the requirement it renders — its axis (`@architecture` or not) and its
+`Feature:` name — and not only under the file name the plan computes, which a loam upgrade, a move
+or rename by hand, or an archive that renumbers the `-2` counter can move. A living run keeps such a
+file under the name it has (`path` names it), writes nothing under the planned name, and deletes
+what sits there; a feature run refuses unless the planned name already holds its own file. The
+planned path is checked first, whichever requirement its in-flight file renders: a living run keeps
+that file, and a feature run refuses on another feature's. So when another feature's archive gives
+the name of a feature's file to another requirement (the one it adds, or, by removing or renaming
+one ahead of it, a living requirement that had a file), the living run writes nothing for that
+requirement and deletes a file it had under another name (`gherkin.missing`), until the holding
+feature's own run or its archive, and the living run after it. A feature run also deletes a stamped
+file for a requirement it writes when that file sits under another name and no feature in flight
+holds it, as it replaces one under the same name. An abandoned feature's tag names nothing active,
+so its files fall to `gherkin.orphaned` and regeneration removes them. Mid-flight, a MODIFIED
+requirement's reworded living scenarios do report `gherkin.missing` — the suite tests the delta's
+words while the living spec still promises the old ones; that is true, and archiving the feature
+clears it.
 
 The loop is closed end to end: generate → write step definitions (outside `loam/`) → run the suite
 with a JSON report — `cucumber-js --format json:report.json`, the CI recipe; cucumber-jvm, behave
@@ -3501,7 +3701,12 @@ whose delta parses and report `delta.merge-refused` (error, `--approve` does not
 the merge's own reason, so a feature the archive cannot merge is never called ready; while it
 stands, the feature's flows and topology documents go ungraded, since the map they are drawn over
 does not exist. `loam archive` leaves that one prediction out of its gate and refuses with its own
-`merge-failed`, the same sentence.
+`merge-failed`, the same sentence. One such edge is not a broken delta at all: an element the map
+has never drawn because another feature in flight introduces it. The preview then merges that
+feature first — the order `loam dependencies` computes — and grades this one against the map both
+leave, so its flows are graded too; the ordering is reported as `delta.element-pending`, a warning
+that gates the archive and that `--approve` does not override, and `loam archive` refuses the
+feature (`not-coherent`) until the other one has archived.
 
 **Which document an addition lands in.** The C4 merge asks it per declaration, not per feature. An
 element whose PARENT resolves to a service whose `model.likec4` extends the map is spliced into that
@@ -3755,7 +3960,8 @@ carry, the repository can: in federated mode (`--service`, run in the service re
 suite is re-emitted in memory and compared with the files on disk — the comparison behind
 `gherkin.edited` — and a runner confirmation of a scenario whose generated text was edited by hand
 (a weakened or inverted `Then` keeps its digest and its step count) is withdrawn to `unconfirmed`,
-the note naming the file and its regeneration. Step definitions are not compared; they are the
+the note naming the file and its regeneration. A file another loam version stamped whose text this
+loam does not emit (`gherkin.other-version`) is withheld the same way, whatever its stamp says. Step definitions are not compared; they are the
 team's code.
 
 `--results` OWNS every `scenario.tested` claim **in the same run**: an answers-file entry for one is
@@ -3789,7 +3995,9 @@ own runner-neutral shape, chosen by its marker key:
 
 `digest` is the 16 lowercase hex of the `@loam-digest-…` tag `loam gherkin` stamped on the scenario.
 An entry carries no steps, so it is held to its `status` alone — the step-count check above is a
-property of the cucumber shape.
+property of the cucumber shape — and a `failed` entry's note names that status and no step
+(`reported 'failed' — the entry carries a status and no steps`): the report never said where it
+failed.
 `status` is `passed` or `failed` — nothing else. `test` is optional free text: the runner's own name
 for the run, used as the evidence string a reader follows. `loamScenarioReport: 1` is the format
 version this loam reads; any other value refuses rather than being partly understood.
@@ -4626,8 +4834,10 @@ repairing anything:
 - **`loam dependencies [<FEAT>] [--json]`** derives a deterministic graph from parsed active
   artifacts, never from validator message prose. A MODIFIED/REMOVED requirement depends on the
   active feature that ADDS the same stable `Requirement-ID` (or legacy exact name); an operation
-  reference/removal depends on the active feature whose OpenAPI delta introduces that `operationId`.
-  Two active features adding the same requirement identity or operationId are conflicts. JSON
+  reference/removal depends on the active feature whose OpenAPI delta introduces that `operationId`;
+  a C4 delta drawing, as context, an element the living map does not hold depends on the active
+  feature whose delta introduces it (an `element` reason — the ordering `delta.element-pending`
+  names, and the order its merge preview stacks those features in). Two active features adding the same requirement identity or operationId are conflicts. JSON
   exposes `nodes`, grouped `edges[].reasons`, `conflicts`, dependency-first `order`, and
   strongly-connected `cycles`; a focused feature includes all of its transitive prerequisites.
 - **`loam audit-openspec <root> [--write-mapping <path>] [--json]`** inventories modern config/Store

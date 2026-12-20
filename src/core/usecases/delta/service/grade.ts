@@ -236,7 +236,8 @@ async function gradeService(
   around: { overwritten: ReadonlySet<string>; architecture: readonly StagedDocument[] },
 ): Promise<Issue[]> {
   // A merge the archive refuses reads no flow at all, so nothing here is about
-  // the flows: `delta.merge-refused` (or `delta.specification-not-merged`)
+  // the flows: `delta.merge-refused` (or `delta.specification-not-merged`,
+  // or `delta.element-pending` when the stack it waits on could not be built)
   // says what the merge refused, from the same preview
   // (`core/coherence/specification/unmerged.ts`).
   if (preview.kind === "failed") return [];

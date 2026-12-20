@@ -26,7 +26,8 @@ import { FleetContext } from "../../core/fleet-context.js";
 import { readBaseFleet } from "../../core/diff/base-state.js";
 import { livingFleet } from "../../core/consumers/current.js";
 import { consumerIndex } from "../../core/consumers/consumers.js";
-import { computeDiff, NOT_COMPARED, type FleetDiff } from "../../core/diff/semantic.js";
+import { computeDiff, type FleetDiff } from "../../core/diff/semantic.js";
+import { NOT_COMPARED } from "../../core/diff/not-compared.js";
 import { printDiff } from "./print.js";
 
 interface DiffOptions {

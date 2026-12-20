@@ -79,7 +79,7 @@ parsed. If a second reader of the same claims appears, that is the seam to move.
 | L1 | `envelope/` `obligations/` `permissions/` `vocabulary/` | The output envelope, and the three declared vocabularies |
 | L2 | `agent/` `document/` `staging/` | Parse one document kind into a record; the write path |
 | L3 | `repo/` | The read model over the docs tree, and the fan-in hub of the whole layer stack |
-| L4 | `c4/` `gherkin/` `glossary/` `openapi/` `openspec/` `provenance/` `workspace/` | Read and write one artifact family. Not "cheap": `c4/likec4.ts` is the most expensive module in the repo and sits here |
+| L4 | `c4/` `gherkin/` `glossary/` `jsonschema/` `openapi/` `openspec/` `provenance/` `workspace/` | Read and write one artifact family. Not "cheap": `c4/likec4.ts` is the most expensive module in the repo and sits here |
 | L5 | `asyncapi/` `brief/` `capabilities/` `checkout/` `deployment/` `links/` | One artifact family that needs another one first |
 | L6 | `explain/` `projection/` `usecases/` | One flow, projected onto the model |
 | L7 | `consumers/` `delta/` `dependencies/` `doctor/` `explore/` `mcp/` `pack/` `verify/` | One feature, and the whole-fleet reads |
@@ -125,6 +125,7 @@ and changes nothing). The nine packages the table had no row for
 | `core/c4/seed/` | `loam seed`'s file grammar and templater: `fleet-file` (`items` reads one node) `template` `stamp` | c4, kernel |
 | `core/gherkin/` | the generated `.feature` files and the step catalogue over them | envelope, kernel, repo, vocabulary |
 | `core/glossary/` | `glossary/<term>.md` as a tree where presence classifies, and the fleet-wide backlinks into it | repo |
+| `core/jsonschema/` | the document-contract axis: one JSON Schema per `schemas/<name>.schema.json`, its draft and keyword shapes, `$ref` resolution inside the docs repo, and the `<service>/<name>` join token; `jsonschema/delta/` reads the whole-file deltas a feature carries | kernel, repo |
 | `core/openapi/` | the synchronous contract axis; `openapi/merge/` is the delta path | kernel, repo |
 | `core/openspec/` | the OpenSpec model (`model/`), the scan, and the decisions over it | document, kernel, repo |
 | `core/provenance/` | the `sources` list — vetting, digesting, walking — plus the bounded `git` child, `gitq/` and `sample/` | document, kernel, repo |
@@ -132,23 +133,23 @@ and changes nothing). The nine packages the table had no row for
 | `core/asyncapi/` | the event contract axis; `asyncapi/merge/` is the delta path | kernel, openapi, repo |
 | `core/brief/` | the `loam adopt` brief: the deterministic half of adoption — which files, in which grammar, bound to which existing elements, and what will be checked (`checks/` beneath, the service's own use-case rows a module of their own); `map/` beneath is the write the fleet map is still owed | c4, kernel, obligations, repo, vocabulary |
 | `core/capabilities/` | the declared-capability vocabulary and the fleet rollup joined by `Capability:` | c4, document, kernel, repo |
-| `core/checkout/` | the repository registry, `architecture/repos.yaml`: where each service's code is checked out beside the docs repo, what is at that path on this machine (`probe`, two read-only git questions), and the `repo.*` findings `validate` grades. loam never clones | kernel, provenance, repo |
+| `core/checkout/` | the repository registry, `architecture/repos.yaml`: where each service's code is checked out beside the docs repo, what is at that path on this machine (`probe`, two read-only git questions), and the `repo.*` findings `validate` grades. loam never clones | kernel, provenance |
 | `core/deployment/` | the fleet TOPOLOGY axis: which deployment objects carry an obligation and who owns each, the `deployment/` document a FEATURE brings, and the slice of it one service runs in | c4, repo |
 | `core/doctor/` | the repository's own health: conflict markers, interrupted writes, a stale AGENTS.md | agent, c4, checkout, conflict-markers, docs, envelope, gherkin, kernel, projection, repo, staging |
 | `core/delta/` | does the diff apply; `flows/` beneath wires a feature's service-local flows, the hop join behind `loam delta`'s use-case section, and what a feature's own fleet flows are graded against (capability and obligation vocabularies, the post-merge `Covers:` index), to the invocation's reads | c4, capabilities, document, fleet-context, obligations, repo, usecases |
 | `core/explain/` | `loam explain`'s lookup — a finding code, a refusal code or a concept term in, one discriminated explanation out | agent, brief |
 | `core/links/` | the corpus of authored documents loam reads links out of, and whether each link resolves | envelope, glossary, kernel, repo |
 | `core/projection/` | one feature projected onto one service — the API, event and C4 slices `loam delta` and `loam context` share, which feature in flight introduces a service not yet living (`status`, `show`, `context`, `steps`, `doctor`, and `gate`'s refusal, which says it in doctor's words), and what each item does to the living documents (`delta --diff`) | asyncapi, c4, document, kernel, openapi, repo |
-| `core/usecases/` | the fleet's declared use cases and the join from a flow's steps onto the model, with `delta/` beneath for the flows one FEATURE brings (`delta/service/` for the ones it brings, replaces or retires beside a service's model), `service/` beneath for the flows one SERVICE keeps beside its model and their grade, `grade/` beneath for the grades a flow earns (validate's, run over a feature's own flows before the archive too), `suites/` beneath for the journeys grouped by `#suite-` tag and the participant union a test stand is provisioned from (the one subpackage its parent imports, so it imports nothing of the parent's but types), and `join/` beneath for the hop join — which of a service's own flows unfold a fleet flow's hop, through the operation or message both carry, and `obligations/` beneath for a flow carrying `#obl-` — which obligations it applies and which relationships its hops ride — and the `Covers:` index, living or as a feature's merge would leave it, the obligation axis asks coverage of | c4, capabilities, document, kernel, obligations, repo, vocabulary |
+| `core/usecases/` | the fleet's declared use cases and the join from a flow's steps onto the model, with `delta/` beneath for the flows one FEATURE brings (`delta/service/` for the ones it brings, replaces or retires beside a service's model), `dormant/` beneath for the mark on a flow production no longer runs, `service/` beneath for the flows one SERVICE keeps beside its model and their grade, `grade/` beneath for the grades a flow earns (validate's, run over a feature's own flows before the archive too), `suites/` beneath for the journeys grouped by `#suite-` tag and the participant union a test stand is provisioned from (the one subpackage its parent imports, so it imports nothing of the parent's but types), and `join/` beneath for the hop join — which of a service's own flows unfold a fleet flow's hop, through the operation or message both carry, and `obligations/` beneath for a flow carrying `#obl-` — which obligations it applies and which relationships its hops ride — and the `Covers:` index, living or as a feature's merge would leave it, the obligation axis asks coverage of | c4, capabilities, document, kernel, obligations, repo, vocabulary |
 | `core/consumers/` | the one consumer index — who in the living fleet still calls an operation or consumes a message (edges, requirements, use-case hops), over the fleet read in `loam diff`'s `ServiceState` shape | c4, document, envelope, fleet-context, kernel, openapi, repo, usecases |
-| `core/coherence/` | do the three axes agree; `retired/` beneath reads what archived features took out of the living contracts | asyncapi, c4, capabilities, conflict-markers, consumers, delta, deployment, document, envelope, glossary, kernel, openapi, repo, staging, usecases, verify, vocabulary |
+| `core/coherence/` | do the three axes agree; `retired/` beneath reads what archived features took out of the living contracts, `schemas/` beneath grades a feature's schema deltas in the tree the archive would leave | asyncapi, c4, capabilities, conflict-markers, consumers, delta, deployment, document, envelope, glossary, jsonschema, kernel, openapi, repo, staging, usecases, verify, vocabulary |
 | `core/dependencies/` | who calls whom, and the fan-in over it | c4, fleet-context, kernel, openapi, repo |
 | `core/diff/` | the base-ref read of the docs repo (git show/ls-tree) and the semantic branch diff `loam diff` reports | asyncapi, c4, consumers, document, envelope, kernel, openapi, provenance, repo |
 | `core/explore/` | the read-only survey `loam explore` prints before a feature exists | c4, capabilities, fleet-context, repo, usecases, vocabulary |
 | `core/mcp/` | the MCP facade's pure half: stdio framing, JSON-RPC routing and resources, the read-only plus opt-in authoring tool tables, output schema and argv boundary | agent, envelope, explain, kernel |
 | `core/pack/` | the context pack — one service's whole docs slice as one deterministic briefing | c4, capabilities, document, envelope, fleet-context, kernel, permissions, projection, provenance, repo, usecases, vocabulary |
 | `core/verify/` | the done-check: questions, answers, the record | asyncapi, c4, conflict-markers, document, envelope, fleet-context, gherkin, kernel, openapi, repo, staging, vocabulary |
-| `core/status/` | aggregate answers for a feature (`feature/`) or a fleet (`fleet/`) | c4, coherence, dependencies, document, envelope, fleet-context, kernel, projection, provenance, repo, scaffold, staging, usecases, verify, vocabulary |
+| `core/status/` | aggregate answers for a feature (`feature/`) or a fleet (`fleet/`) | c4, coherence, dependencies, document, envelope, fleet-context, jsonschema, kernel, projection, provenance, repo, scaffold, staging, usecases, verify, vocabulary |
 | `core/gate/` | the deploy-time query — `loam gate`'s partner scan and its four checks over recorded evidence | c4, kernel, provenance, repo, staging, status, vocabulary |
 
 Four modules stay loose in `core/`: `conflict-markers.ts`, `docs.ts`, `fleet-context.ts` and
@@ -380,7 +381,7 @@ the workspace layout differs, and that part is already isolated.
     nothing else — no `package.json`, no workspace, no separate publish. That layout tracks how many
     artifacts you publish; you publish one `bin`, and `scripts/release-check.mjs` hard-asserts it.
     It is also the one option here that is not cheaply reversible.
-23. **Do not vertical-slice by command.** `core/envelope/json.ts` is imported by 85 of the 189
+23. **Do not vertical-slice by command.** `core/envelope/json.ts` is imported by 85 of the 190
     modules in `commands/` — the entry module of every command among them; `core/envelope/config.ts`
     and `core/repo/repo.ts` by 4 and 38 of them. Slices would duplicate the hubs or produce a
     `shared/` folder — which is what `src/core/` already is.
@@ -450,7 +451,7 @@ the workspace layout differs, and that part is already isolated.
     **The upstream risk, and what carries it.** `$data` is a public, typed, readonly property
     (`@likec4/core`'s `LikeC4Model.d.mts:1018`), so this is not reaching into a private — it is the
     same public-but-thinly-documented tier as `fromWorkspace`'s multi-project behaviour, which the
-    batched-loader row below already accepted on the same terms. The pin (`likec4: 1.59.2`) is the
+    batched-loader row below already accepted on the same terms. The pin (`likec4: 1.61.1`) is the
     first defence; `test/likec4-view-shape.test.ts` — one document, one dynamic view of two steps,
     asserting the exact shape including the `index` entry it must ignore — is the second, and is
     written BEFORE the read, not after. The blast radius is one module, because of the containment

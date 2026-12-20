@@ -32,6 +32,7 @@ import { relative, join, sep } from "node:path";
 import type { Requirement } from "../../document/spec.js";
 import type { FeatureDir } from "../../kernel/ids/dirs.js";
 import type { PathableService } from "../../kernel/ids/service.js";
+import { carriesSchemaDeltas } from "../../jsonschema/delta/delta.js";
 import { featureSpecPaths, SPEC_AXES } from "../../repo/paths.js";
 import { carriesServiceFlows } from "../../usecases/delta/service/slot.js";
 import { recordLocation } from "../../verify/location.js";
@@ -62,8 +63,9 @@ export async function emptinessIssues(scope: EmptinessScope): Promise<Issue[]> {
     const docs = SPEC_AXES.filter((axis) => existsSync(paths[axis.key]));
     // A flow-only service delta is a delta every gate grades and none asks a
     // requirement of (`status/feature/artifacts.ts` says why), so an untouched
-    // spec.md beside it is leftover scaffold, not an empty change.
-    if (docs.length === 0 || carriesServiceFlows(scope.featureDir, svc)) continue;
+    // spec.md beside it is leftover scaffold, not an empty change. A
+    // schema-only one is the same case (`core/jsonschema/delta/`).
+    if (docs.length === 0 || carriesServiceFlows(scope.featureDir, svc) || carriesSchemaDeltas(scope.featureDir, svc)) continue;
     if (await holdsRequirement(scope, docs.map((axis) => paths[axis.key]))) continue;
     const files = docs.map((axis) => `specs/${svc}/${axis.file}`).join(" and ");
     issues.push({

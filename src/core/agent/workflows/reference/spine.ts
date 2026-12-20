@@ -71,6 +71,8 @@ The other joins use the same discipline:
 
 - \`metadata { publishes|consumes 'message' }\` on an edge ↔
   \`Publishes:\`/\`Consumes:\` in a requirement ↔ the AsyncAPI 3 message name;
+- \`metadata { schema '<svc>/<name>' }\` on an edge ↔ \`Schemas:\` in a
+  requirement ↔ \`services/<svc>/schemas/<name>.schema.json\`, a JSON Schema;
 - \`Covers:\` in an architecture requirement ↔ a C4 element/edge or
   \`alert:<id>\` / \`sli:<id>\` from health.yaml;
 - \`Requires: <subject>/<permission>\` in either requirement file ↔ the fleet

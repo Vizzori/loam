@@ -62,7 +62,7 @@ export interface BriefTarget {
 }
 
 /** Where an artifact lives — `repo/paths.ts` spells the filenames, this only points at them. */
-type PathKey = "model" | "spec" | "archSpec" | "openapi" | "asyncapi" | "adrsDir" | "runbook" | "health";
+type PathKey = "model" | "spec" | "archSpec" | "openapi" | "asyncapi" | "schemasDir" | "adrsDir" | "runbook" | "health";
 
 /**
  * The service-local use-case directory, and the one artifact key `ServicePaths`
@@ -329,6 +329,41 @@ views {
       "Keep payloads in `components.schemas` in THIS file rather than `$ref`-ing an external `.avsc`. External references are out of scope for the merge, exactly as on the OpenAPI axis, so a schema in another file will not travel with the message that needs it.",
       "If this service publishes and consumes nothing, there is no file to write. Do not invent one.",
     ],
+  },
+  {
+    artifact: "schemas/<name>.schema.json",
+    key: "schemasDir",
+    // Never required, as asyncapi.yaml is not: nothing on the map proves one is
+    // owed. An edge naming a schema not here is graded; absence never is.
+    required: false,
+    purpose:
+      "optional — the JSON documents this service publishes as a contract: a CLI's --json output, a verdict or report file, a job or config file another service reads or writes",
+    shape: [
+      "One JSON Schema per file, flat: `schemas/<name>.schema.json`, `<name>` lowercase words joined by `-` or `.`. JSON only — a YAML schema is not read. Any other `.json` file in the directory is `schema.invalid`, so nothing that is not a contract belongs there.",
+      "`$schema` is REQUIRED and names the draft: `https://json-schema.org/draft/2020-12/schema`, `https://json-schema.org/draft/2019-09/schema` or `http://json-schema.org/draft-07/schema#`. Any other draft, or none, is `schema.invalid` and nothing else about the document is graded. A keyword of the wrong shape — `required` that is not a list of strings, a `pattern` that does not compile, array-form `items` under 2020-12 — is `schema.invalid` too.",
+      "Give the document a root `$id` when another schema `$ref`s it by URI. An `$id` is unique across the fleet (`schema.id-duplicate`). Every `$ref` must resolve INSIDE the docs repo — a JSON Pointer or anchor in the same document, a path relative to this file, or the `$id` of another published schema — or it is `schema.ref-unresolved`. loam never fetches a URL.",
+      "The JOIN TOKEN is `<service>/<name>` — this service id, then the file name without `.schema.json`. A consumer names it on the fleet map edge it reads the document over, `metadata { schema '<svc>/<name>' }`, and in a requirement, `Schemas: <svc>/<name>`. A token naming no published schema is `spine.schema-undefined`. The `$id` is what a `$ref` follows; the token is what the corpus joins on.",
+      "Document the documents that exist. A schema is the shape other teams build parsers against, so an imagined field is a contract somebody will code to.",
+    ],
+    example: `{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.example.test/<svc>/review-verdict.schema.json",
+  "title": "Review verdict",
+  "type": "object",
+  "required": ["verdict", "findings"],
+  "properties": {
+    "verdict": { "enum": ["approve", "request-changes"] },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } }
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "required": ["path", "message"],
+      "properties": { "path": { "type": "string" }, "message": { "type": "string" } }
+    }
+  }
+}
+`,
   },
   {
     artifact: "adrs/",

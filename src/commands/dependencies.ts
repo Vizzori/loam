@@ -49,9 +49,9 @@ export function registerDependencies(program: Command): void {
 }
 
 function reasonText(reason: DependencyReason): string {
-  return reason.kind === "operation"
-    ? `${reason.service} operation ${reason.operationId}`
-    : `${reason.service}/${reason.axis} ${reason.identity}`;
+  if (reason.kind === "operation") return `${reason.service} operation ${reason.operationId}`;
+  if (reason.kind === "element") return `element ${reason.element}, drawn as context and introduced there`;
+  return `${reason.service}/${reason.axis} ${reason.identity}`;
 }
 
 function printGraph(graph: DependencyGraph, featureId?: string): void {

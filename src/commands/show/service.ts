@@ -17,6 +17,7 @@ import { loadFile, type LoadedDoc } from "../../core/c4/likec4.js";
 import { serviceResolver } from "../../core/c4/resolve/service.js";
 import { landscapeEvidence } from "../../core/vocabulary/maturity.js";
 import { readOpenapi } from "../../core/openapi/doc.js";
+import { readSchemaFile, schemaFiles } from "../../core/jsonschema/read.js";
 import type { PathableService } from "../../core/kernel/ids/service.js";
 import { landscapePath } from "../../core/repo/paths.js";
 import { locateServicePaths } from "../../core/repo/service-target.js";
@@ -92,6 +93,9 @@ export async function showService(
   // from a delta, not operations anybody can call.
   const api = await readOpenapi(paths.openapi);
   const ops = api.ops.filter((o) => !o.remove).map((o) => o.id);
+  // The JSON documents this service publishes. Listed whole, a broken one
+  // included and marked: `show` reports what is there, `validate` grades it.
+  const schemas = await publishedSchemas(paths.schemasDir);
 
   // Both axes: the sample is per file, so an arch.spec.md read from a sample
   // beside a fully-read spec.md still means part of this service's
@@ -159,6 +163,8 @@ export async function showService(
         ...(api.error === undefined ? {} : { error: api.error }),
       },
       operations: ops.map((op) => ({ id: op, governedBy: governs(op) })),
+      // Additive: the document contracts, `schemas/<name>.schema.json`.
+      schemas,
       // `description` and `shapedBy` are additive (core/envelope/json.ts).
       landscape: { inbound, outbound, description },
       shapedBy,
@@ -227,6 +233,8 @@ export async function showService(
   );
   const apiNote = api.unreadable ? "does not parse" : plural(ops.length, "operation");
   console.log(`    ${mark(has.openapi)} openapi.yaml    ${has.openapi ? apiNote : ""}`.trimEnd());
+  const schemaNote = plural(schemas.length, "schema");
+  console.log(`    ${mark(schemas.length > 0)} schemas/        ${schemas.length > 0 ? schemaNote : ""}`.trimEnd());
   console.log(`    ${mark(has.runbook)} runbook.md`);
   console.log(`    ${mark(has.health)} health.yaml`);
   console.log(`    ${mark(adrs > 0)} adrs/           ${adrs > 0 ? plural(adrs, "decision") : ""}`.trimEnd());
@@ -253,6 +261,14 @@ export async function showService(
     }
   }
 
+  if (schemas.length > 0) {
+    console.log("\n  schemas");
+    for (const sc of schemas) {
+      if (sc.valid) console.log(`    ✓ ${sc.name}  ${sc.draft}${sc.id === null ? "" : `  ${sc.id}`}`);
+      else console.log(`    ✗ ${sc.name}  ${sc.path} is not a valid schema — \`loam validate --service ${id}\` says why`);
+    }
+  }
+
   if (inbound.length > 0 || outbound.length > 0) {
     console.log("\n  landscape");
     for (const e of inbound) console.log(`    ← ${e.service}${edgeNote(e)}`);
@@ -263,6 +279,31 @@ export async function showService(
     console.log("\n  model errors");
     for (const e of model.errors) console.log(`    ✗ ${errorText(e)}`);
   }
+}
+
+/** One published schema as `show` lists it: its name, and whether it is a valid one, and its `$schema` draft and `$id` when it parses. */
+interface PublishedSchema {
+  name: string;
+  path: string;
+  valid: boolean;
+  draft: string | null;
+  id: string | null;
+}
+
+async function publishedSchemas(dir: string): Promise<PublishedSchema[]> {
+  const out: PublishedSchema[] = [];
+  for (const file of (await schemaFiles(dir)).files) {
+    const read = await readSchemaFile(file, "living");
+    const valid = read.kind === "schema" && read.problems.length === 0;
+    out.push({
+      name: file.name,
+      path: `schemas/${file.name}.schema.json`,
+      valid,
+      draft: read.kind === "schema" ? read.draft : null,
+      id: read.kind === "schema" ? (read.id ?? null) : null,
+    });
+  }
+  return out;
 }
 
 /**

@@ -44,7 +44,8 @@ export async function unreadableTopologyIssues(request: TopologyReadRequest): Pr
     models: () => extendingModels(docsDir, context),
   });
   // Not when the merge itself refused: no topology document was read, and the
-  // refusal is `delta.merge-refused`'s to say (`../specification/`).
+  // refusal is `delta.merge-refused`'s to say (`../specification/`) — or
+  // `delta.element-pending`'s, when the stack it waits on could not be built.
   if (topology.kind === "unreadable" && topology.unmerged !== true) {
     issues.push({
       severity: "error",

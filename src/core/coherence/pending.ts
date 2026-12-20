@@ -10,9 +10,12 @@
  * delta.ts only because that module is at its size ceiling and the two
  * mirrors never share code — each reads a different axis's documents.
  */
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { featureSpecPaths } from "../repo/paths.js";
 import { listFeatures } from "../repo/repo.js";
 import { operations } from "../openapi/doc.js";
+import { parseRequirements } from "../document/parse.js";
 import type { FleetContext } from "../fleet-context.js";
 import type { DocsDir } from "../kernel/ids/dirs.js";
 
@@ -34,6 +37,41 @@ export async function activeOpAdditions(
       for (const op of await operations(featureSpecPaths(feature.dir, service).openapi, context)) {
         if (op.remove) continue;
         const k = `${service} ${op.id}`;
+        if (!map.has(k)) map.set(k, feature.id);
+      }
+    }
+  }
+  return map;
+}
+
+/**
+ * (service, operationId) pairs a requirement in another ACTIVE feature's
+ * `specs/<service>/spec.md` governs — `Operations:` on an ADDED or MODIFIED
+ * requirement, the same reading this feature's own `reqOps` takes — mapped to
+ * the feature id, first feature winning a clash.
+ *
+ * The requirement half of `activeOpAdditions`, for the same reason. A feature
+ * calling an operation another feature in flight introduces usually finds the
+ * governing requirement in THAT feature, written beside the contract it adds,
+ * because governance belongs to the provider. `c4.op-ungoverned` used to ask
+ * only this feature's specs and the living ones, so the same edge warned
+ * twice — `c4-api.op-pending` and "no requirement governs it" — and the
+ * second was false (a real fleet, 2026-12-11).
+ */
+export async function activeOpGovernors(
+  docsDir: DocsDir,
+  exclude: string,
+  context?: FleetContext,
+): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  for (const feature of await listFeatures(docsDir, {}, context)) {
+    if (feature.id === exclude) continue;
+    for (const service of feature.services) {
+      const path = featureSpecPaths(feature.dir, service).spec;
+      if (!existsSync(path)) continue;
+      const reqs = context === undefined ? parseRequirements(await readFile(path, "utf8")) : await context.readRequirements(path);
+      for (const op of reqs.filter((r) => r.kind !== "REMOVED").flatMap((r) => r.operations)) {
+        const k = `${service} ${op}`;
         if (!map.has(k)) map.set(k, feature.id);
       }
     }

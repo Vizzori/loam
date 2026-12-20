@@ -218,7 +218,7 @@ export async function serviceBrief(
 
   const targets: BriefTarget[] = [];
   for (const { key, ...artifact } of ARTIFACTS) {
-    // `adrs/` and `usecases/` are DIRECTORIES, and an empty one is not an
+    // `adrs/`, `usecases/` and `schemas/` are DIRECTORIES, and an empty one is not an
     // existing artifact — reporting it as present would tell the agent to diff
     // against nothing, and for `usecases/` it would also tell the agent an
     // optional slot was already taken.
@@ -230,7 +230,8 @@ export async function serviceBrief(
     // directory), so `usecases/<name>.likec4` is a convention this brief
     // publishes, not a path a writer writes — and `targets.ts` is where a
     // convention belongs.
-    const ext = key === "adrsDir" ? ".md" : key === "usecasesDir" ? ".likec4" : null;
+    const ext =
+      key === "adrsDir" ? ".md" : key === "usecasesDir" ? ".likec4" : key === "schemasDir" ? ".schema.json" : null;
     const at = key === "usecasesDir" ? join(paths.dir, USECASES_DIR) : paths[key];
     const exists = ext === null ? existsSync(at) : await hasEntry(at, ext);
     const partial = key === "spec" && exists && (await specAdoption(at)) === "partial";

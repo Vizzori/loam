@@ -30,6 +30,7 @@ import type { DocsDir } from "../kernel/ids/dirs.js";
 import type { ParsedStep, ParsedView } from "../c4/parsed/dynamic-views.js";
 import { readUseCases, type UseCaseScan } from "./fleet.js";
 import { viewFile, type ViewPlace } from "./place.js";
+import { dormantKey, type Dormancy } from "./dormant/dormant.js";
 
 /** One hop of a flow that mentions a service the caller asked about. */
 export interface TouchedStep {
@@ -63,6 +64,14 @@ export interface TouchedUseCase {
    * resolution here would be a second answer to the same question.
    */
   tags: string[];
+  /**
+   * Present only on a flow tagged `#dormant`: production no longer runs it, and
+   * `reason` is the author's `Dormant:` line, `null` when they wrote none
+   * (`./dormant/dormant.ts`). The tag is in `tags` as well; this key is the
+   * verdict read for the consumer, so a brief never has to parse a description
+   * to learn why a flow it lists is not live.
+   */
+  dormant?: Dormancy;
   steps: TouchedStep[];
 }
 
@@ -126,6 +135,7 @@ function touchedView(
     ...(view.title === undefined ? {} : { title: view.title }),
     file: place(view),
     tags: [...view.tags].sort(compareIds),
+    ...dormantKey(view),
     steps,
   };
 }

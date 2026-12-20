@@ -143,7 +143,8 @@ disagree about what a scenario says. \`loam validate
 --service <id>\`, run in the service repo, grades the suite by those digests
 (\`gherkin.missing\` / \`gherkin.stale\` / \`gherkin.orphaned\`, all warn), and
 re-emits each file to compare its text: one edited by hand is \`gherkin.edited\`
-(warn), and \`loam verify --results\` will not confirm its edited scenarios. The
+(warn) — \`gherkin.other-version\` when another loam version stamped it — and
+\`loam verify --results\` will not confirm its edited scenarios. The
 fix is always regeneration, never editing a generated file.
 
 The flow, closed end to end: \`loam gherkin FEAT-101\` → \`loam steps --service

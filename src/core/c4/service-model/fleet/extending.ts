@@ -6,7 +6,8 @@
  * ## Why it is here and not beside the archive
  *
  * It was `commands/archive/plan/model/extending.ts`'s, beside the proof that
- * the merged model parses, and for one merge that was the right seam: reading
+ * the merged model parses (now `core/c4/project/proof/model.ts`, for a reason
+ * of the same kind), and for one merge that was the right seam: reading
  * the fleet and deciding to write belong to the command, `core/c4/splice/` is a
  * pure text-to-text computation, and nothing else needed the list.
  *

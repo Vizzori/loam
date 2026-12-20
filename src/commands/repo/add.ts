@@ -22,12 +22,12 @@ import {
   registryNames,
   registryWith,
   REPOS_FILE,
+  reposPath,
   type RepoEntry,
 } from "../../core/checkout/registry.js";
 import { emitJson, fail } from "../../core/envelope/json.js";
 import type { DocsDir } from "../../core/kernel/ids/dirs.js";
 import { parseServiceId } from "../../core/kernel/ids/service.js";
-import { reposPath } from "../../core/repo/paths.js";
 import { listServices } from "../../core/repo/repo.js";
 import { stageWrites } from "../../core/staging/commit.js";
 import { LOCK_WAIT_MS } from "../../core/staging/lock.js";

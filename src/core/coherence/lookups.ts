@@ -24,7 +24,7 @@ import { type PathableService } from "../kernel/ids/service.js";
 import { featureSpecPaths } from "../repo/paths.js";
 import { operations } from "../openapi/doc.js";
 import { locateServicePaths } from "../repo/service-target.js";
-import { activeOpAdditions } from "./pending.js";
+import { activeOpAdditions, activeOpGovernors } from "./pending.js";
 import { parseRequirements } from "../document/parse.js";
 import { type Requirement } from "../document/spec.js";
 import type { FleetContext } from "../fleet-context.js";
@@ -34,6 +34,7 @@ import { type DeltaScope } from "./declared.js";
 export interface Lookups {
   governedByLivingSpec(service: PathableService, op: string): Promise<boolean>;
   definedElsewhere(service: string, op: string): Promise<string | undefined>;
+  governedInFlight(service: string, op: string): Promise<string | undefined>;
   deprecatedInLiving(service: PathableService, op: string): Promise<boolean>;
   undeprecatedByFeature(service: PathableService, op: string): Promise<boolean>;
 }
@@ -70,6 +71,15 @@ export function coherenceLookups(scope: DeltaScope, context?: FleetContext): Loo
       return inFlightOps.get(`${service} ${op}`);
     };
 
+    // The requirement half of the same question: which feature in flight
+    // GOVERNS (service, op). Lazy for the same reason — asked only for an edge
+    // neither this feature's specs nor the living ones govern.
+    let inFlightGovernors: Map<string, string> | null = null;
+    const governedInFlight = async (service: string, op: string): Promise<string | undefined> => {
+      inFlightGovernors ??= await activeOpGovernors(docsDir, featureId, context);
+      return inFlightGovernors.get(`${service} ${op}`);
+    };
+
     // What the LIVING provider contracts mark `deprecated: true`, read lazily
     // per service. Living only, on purpose: the feature's own openapi delta
     // restates the full API, and the question here is whether the fleet as
@@ -103,5 +113,5 @@ export function coherenceLookups(scope: DeltaScope, context?: FleetContext): Loo
       }
       return set.has(op);
     };
-  return { governedByLivingSpec, definedElsewhere, deprecatedInLiving, undeprecatedByFeature };
+  return { governedByLivingSpec, definedElsewhere, governedInFlight, deprecatedInLiving, undeprecatedByFeature };
 }

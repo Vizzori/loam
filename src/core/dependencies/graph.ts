@@ -12,13 +12,14 @@ import { compareIds } from "../repo/entries.js";
 import { type DependencyEdge, type DependencyReason } from "./facts.js";
 
 export function compareReasons(a: DependencyReason, b: DependencyReason): number {
-  const ak = a.kind === "requirement"
-    ? `${a.kind}\0${a.service}\0${a.axis}\0${a.identity}`
-    : `${a.kind}\0${a.service}\0${a.operationId}`;
-  const bk = b.kind === "requirement"
-    ? `${b.kind}\0${b.service}\0${b.axis}\0${b.identity}`
-    : `${b.kind}\0${b.service}\0${b.operationId}`;
-  return compareIds(ak, bk);
+  return compareIds(reasonKey(a), reasonKey(b));
+}
+
+/** One reason as a sortable scalar: its kind first, then its fields in a fixed order. */
+function reasonKey(r: DependencyReason): string {
+  if (r.kind === "requirement") return `${r.kind}\0${r.service}\0${r.axis}\0${r.identity}`;
+  if (r.kind === "operation") return `${r.kind}\0${r.service}\0${r.operationId}`;
+  return `${r.kind}\0${r.element}`;
 }
 
 export function edgeKey(from: string, to: string): string {

@@ -14,6 +14,7 @@
  * `./apply.ts` folds a delta into a living set of them.
  */
 import { createHash } from "node:crypto";
+import { BASED_ON_LINE_RE, REALIZES_LINE_RE, REQUIREMENT_ID_LINE_RE } from "./grammar/lines.js";
 
 export type DeltaKind = "ADDED" | "MODIFIED" | "REMOVED" | "BASE";
 
@@ -147,6 +148,17 @@ export interface Requirement {
   publishes: string[];
   /** AsyncAPI message names this requirement consumes, from a `Consumes:` line. See `publishes`. */
   consumes: string[];
+  /**
+   * JSON Schema document contracts this requirement relies on, from a
+   * `Schemas:` line (also `Schema:`) — `<service>/<name>` tokens, each naming
+   * `services/<service>/schemas/<name>.schema.json` (core/jsonschema/).
+   *
+   * ONE line where the event axis needs two, because a document contract has
+   * no direction the join could carry: the owner is spelled inside the token,
+   * so the line resolves the same way in the owner's spec, a producer's and a
+   * consumer's, and which of those a requirement is stays prose.
+   */
+  schemas: string[];
   scenarios: Scenario[];
   /**
    * The H2 heading of its SOURCE DOCUMENT this requirement was parsed under,
@@ -170,27 +182,6 @@ export interface Requirement {
 }
 
 export const KIND_RE = /^##\s+(ADDED|MODIFIED|REMOVED)\s+Requirements\s*$/i;
-export const REQUIREMENT_ID_LINE_RE = /^\s*Requirement-ID:\s*(.*?)\s*$/i;
-export const BASED_ON_LINE_RE = /^\s*Based-On:\s*(.*?)\s*$/i;
-
-/**
- * The `Capability:` body line (also accepted: `Capabilities:`), exactly as the
- * parser reads it — `./parse.ts` consumes the capture, migrate-openspec's
- * materializer tests presence with it before appending its own line. One
- * spelling on purpose: two copies of a grammar is how a "presence" test and
- * the parse quietly stop agreeing about what counts as the line.
- */
-export const CAPABILITY_LINE_RE = /^\s*Capabilit(?:y|ies):\s*(.+?)\s*$/i;
-
-/**
- * The `Realizes:` body line. One spelling only — no `Realize:` singular
- * alternative, unlike `Operations?:` and the rest — because the verb already
- * reads correctly for one entry and for six, and the plural forms in the older
- * lines exist to forgive a NOUN that changes shape. A grammar with an
- * alternative nobody needs is one more thing two readers can disagree about.
- */
-export const REALIZES_LINE_RE = /^\s*Realizes:\s*(.+?)\s*$/i;
-
 /**
  * The separator between a `Realizes:` target and the digest of the capability
  * requirement it was written against — `checkout#CHK-1@9f2c1a4b`.

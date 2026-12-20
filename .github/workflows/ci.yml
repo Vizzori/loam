@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: ["22.22.3", "24"]
+        node-version: ["22.23.3", "24"]
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -70,7 +70,7 @@ jobs:
       # test/self-model.test.ts, which is the tighter grip: --strict would only
       # turn today's two warnings red, while the pin fails on a third.
       - run: npm run meta:check
-        if: matrix.node-version == '22.22.3'
+        if: matrix.node-version == '22.23.3'
       # The other half of the same axis, and it needs its own step because the
       # failure it catches is invisible to every check that exists. `AGENTS.md`
       # in a docs repo is GENERATED and loam deliberately never rewrites it;
@@ -81,9 +81,9 @@ jobs:
       # file are in one repository and one commit can move the first without the
       # second — which had already happened when this step was added.
       - run: npx tsx scripts/meta-agents.ts --check
-        if: matrix.node-version == '22.22.3'
+        if: matrix.node-version == '22.23.3'
       - run: npm test
-        if: matrix.node-version == '22.22.3'
+        if: matrix.node-version == '22.23.3'
       - run: npm run test:coverage
         if: matrix.node-version == '24'
 
@@ -95,7 +95,7 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            node-version: "22.22.3"
+            node-version: "22.23.3"
           - os: ubuntu-latest
             node-version: "24"
           - os: windows-latest
@@ -138,7 +138,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - node-version: "22.22.3"
+          - node-version: "22.23.3"
             args: "--runs 3"
           - node-version: "24"
             args: "--runs 3 --coverage"

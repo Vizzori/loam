@@ -383,14 +383,42 @@ describe("E2 C4→API: every tagged edge's op must be defined by the TARGET serv
     // spec delta governs createSplit under payment-split-service, but the edge now
     // targets payment-service. `c4.op-ungoverned` joins per service, so it fires
     // here — an operationId governed in one contract says nothing about another's.
-    expect(issues).toHaveLength(2);
-    expect(warns(issues).map((i) => i.code)).toEqual(["c4.op-ungoverned"]);
+    // `api.op-unconsumed` joins per service the same way: the edge onto
+    // payment-service does not consume the createSplit payment-split-service adds.
+    expect(issues).toHaveLength(3);
+    expect(warns(issues).map((i) => i.code)).toEqual(["c4.op-ungoverned", "api.op-unconsumed"]);
     const errs = errors(issues);
     expect(errs).toHaveLength(1);
     expect(errs[0]!.code).toBe("c4-api.op-undefined");
     expect(errs[0]!.message).toContain("createSplit");
     expect(errs[0]!.message).toContain("payment-service");
     expect(errs[0]!.message).toContain("contract");
+  });
+
+  it("an undefined call names the file that adds the operation, and what a new specs/<target>/ owes", async () => {
+    // A FEAT-130 walk read "payment-service's OpenAPI does not define it" and
+    // could not tell where the operation goes, nor that creating the folder
+    // makes the target a service the feature touches.
+    const files = coherentFixture();
+    files[`${FEATURE_REL}/delta.likec4`] = delta(`  paymentService = softwareSystem 'payment-service'
+  paymentSplitService = softwareSystem 'payment-split-service' {
+    #FEAT-1
+  }
+  paymentSplitService -> paymentService 'Calls createSplit' {
+    #FEAT-1
+    metadata { op 'createSplit' }
+  }`);
+    const message = errors(await coherenceOf(files)).find((i) => i.code === "c4-api.op-undefined")?.message ?? "";
+    expect(message).toContain(`add it to ${FEATURE_REL}/specs/payment-service/openapi.yaml`);
+    expect(message).toContain("or correct the edge's op");
+    expect(message).toContain(`${FEATURE_REL}/specs/payment-service/spec.md`);
+  });
+
+  it("an undefined governed operation names the file, and that Operations: names the service's own operations", async () => {
+    const issues = await coherenceOf({ [`${FEATURE_REL}/specs/provider-svc/spec.md`]: specDelta("sharedOp") });
+    const message = errors(issues).find((i) => i.code === "spec-api.op-undefined")?.message ?? "";
+    expect(message).toContain(`add it to ${FEATURE_REL}/specs/provider-svc/openapi.yaml`);
+    expect(message).toContain("names provider-svc's OWN operations");
   });
 
   it("target lookup is keyed by element TITLE: specs under the element id do not satisfy the contract", async () => {
@@ -520,6 +548,70 @@ describe("pending ops: op missing here but defined by another ACTIVE feature's o
     expect(pending[0]!.message).toContain("sharedOp");
     expect(pending[0]!.message).toContain("FEAT-2");
     expect(pending[0]!.message).toContain("archive");
+  });
+
+  /**
+   * The requirement governing an operation sits with the PROVIDER, beside the
+   * contract the in-flight feature adds — so the call is an ordering
+   * dependency, and `c4-api.op-pending` is the one finding it earns. The gate
+   * used to ask only this feature's specs and the living ones, and said "no
+   * requirement governs it" beside the pending warning, which sent the author
+   * to write a second requirement on the caller's side (a real fleet,
+   * 2026-12-11).
+   */
+  it("E2 is one pending warning when the in-flight feature also governs the op — never c4.op-ungoverned beside it", async () => {
+    const issues = await coherenceOf({
+      [`${FEATURE_REL}/delta.likec4`]: delta(`  a = softwareSystem 'caller-svc'
+  b = softwareSystem 'provider-svc'
+  a -> b 'Calls sharedOp' {
+    #FEAT-1
+    metadata { op 'sharedOp' }
+  }`),
+      [`${OTHER_REL}/specs/provider-svc/openapi.yaml`]: openapiWith("sharedOp"),
+      [`${OTHER_REL}/specs/provider-svc/spec.md`]: specDelta("sharedOp"),
+    });
+    expect(errors(issues)).toEqual([]);
+    expect(warns(issues).map((i) => i.code)).toEqual(["c4-api.op-pending"]);
+    expect(warns(issues)[0]!.message).toContain("FEAT-2");
+  });
+
+  it("E2 still says c4.op-ungoverned when nothing in flight governs the op either, and sends the author to the provider", async () => {
+    const issues = await coherenceOf({
+      [`${FEATURE_REL}/delta.likec4`]: delta(`  a = softwareSystem 'caller-svc'
+  b = softwareSystem 'provider-svc'
+  a -> b 'Calls sharedOp' {
+    #FEAT-1
+    metadata { op 'sharedOp' }
+  }`),
+      [`${OTHER_REL}/specs/provider-svc/openapi.yaml`]: openapiWith("sharedOp"),
+      // Governs the op for a DIFFERENT service: the join is per provider.
+      [`${OTHER_REL}/specs/unrelated-svc/spec.md`]: specDelta("sharedOp"),
+    });
+    const ungoverned = warns(issues).filter((i) => i.code === "c4.op-ungoverned");
+    expect(ungoverned).toHaveLength(1);
+    expect(ungoverned[0]!.message).toContain("'sharedOp' on provider-svc is called by caller-svc");
+    expect(ungoverned[0]!.message).toContain("`Operations: sharedOp`");
+  });
+
+  it("E2 keeps c4.op-ungoverned for a LIVING op only a feature in flight governs, naming that feature to archive first", async () => {
+    // Nothing orders the two: the op is already in the living contract, so no
+    // c4-api.op-pending fires and `loam dependencies` draws no edge. Archived
+    // first, this feature would land a call nothing governs yet.
+    const issues = await coherenceOf({
+      [`${FEATURE_REL}/delta.likec4`]: delta(`  a = softwareSystem 'caller-svc'
+  b = softwareSystem 'provider-svc'
+  a -> b 'Calls sharedOp' {
+    #FEAT-1
+    metadata { op 'sharedOp' }
+  }`),
+      "services/provider-svc/openapi.yaml": openapiWith("sharedOp"),
+      [`${OTHER_REL}/specs/provider-svc/spec.md`]: specDelta("sharedOp"),
+    });
+    expect(warns(issues).map((i) => i.code)).not.toContain("c4-api.op-pending");
+    const ungoverned = warns(issues).filter((i) => i.code === "c4.op-ungoverned");
+    expect(ungoverned).toHaveLength(1);
+    expect(ungoverned[0]!.message).toContain("only in-flight FEAT-2's requirement governs it");
+    expect(ungoverned[0]!.message).toContain("archive FEAT-2 first");
   });
 
   it("E1 downgrades to spec-api.op-pending naming the in-flight feature", async () => {
@@ -699,6 +791,26 @@ describe("W2 API→C4: feature-added operations should be consumed by a tagged e
     files[`${FEATURE_REL}/specs/payment-service/openapi.yaml`] = pinOpenapi(LIVING_OPENAPI, LIVING_OPENAPI);
     const issues = await coherenceOf(files);
     expect(issues).toEqual([]);
+  });
+
+  it("an edge onto one service does not consume the same operationId another service's contract adds", async () => {
+    // An operationId is unique only inside one contract. A walk added
+    // chargeSavedCard to both payment-service and checkout-web; the one edge
+    // called payment-service, and the name-only join let the phantom
+    // checkout-web operation validate clean.
+    const files = coherentFixture();
+    const phantom = `  /splits:
+    post:
+      operationId: createSplit
+      responses:
+        "200":
+          description: ok
+`;
+    files[`${FEATURE_REL}/specs/payment-service/openapi.yaml`] = pinOpenapi(LIVING_OPENAPI + phantom, LIVING_OPENAPI);
+    const unconsumed = (await coherenceOf(files)).filter((i) => i.code === "api.op-unconsumed");
+    expect(unconsumed).toHaveLength(1);
+    expect(unconsumed[0]!.message).toContain("createSplit");
+    expect(unconsumed[0]!.message).toContain("payment-service");
   });
 });
 

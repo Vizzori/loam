@@ -43,7 +43,14 @@ export const DIFF_COMMAND = `- \`loam diff --base <ref>\` reports the fleet-mean
   \`$ref\`s reach — and \`details[]\` names who to check it against, but loam
   does not grade whether the change breaks them. A landscape edge into the
   provider drawn with no \`metadata { op }\` is listed as a consumer nobody
-  could check, never dropped. Exit 0 = diff computed, nothing breaking,
+  could check, never dropped. Nothing else is read as a change:
+  \`arch.spec.md\`'s requirements (only its lines naming another service's
+  operation or message count, as the joins above), the \`architecture/\`
+  project's edges, fleet flows, capability promises, schemas, service models,
+  features in flight and every other family are listed under \`not compared\`
+  (\`notCompared\` in \`--json\`), so a quiet diff says nothing about them —
+  \`loam validate --all --base <ref>\` is what grades the call edges a branch
+  writes. Exit 0 = diff computed, nothing breaking,
   everything readable; exit 1 = a refusal, any error finding
   (\`breaking: true\` in \`--json\`), or a subject whose artifact could not be
   read on either side — those axes are SUSPENDED and reported (\`unreadable\`

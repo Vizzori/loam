@@ -9,7 +9,7 @@ same.
 
 ## 1. Install
 
-loam requires Node 22.22.3 or newer.
+loam requires Node 22.23.3 or newer.
 
 ```bash
 npm install -g @ybotok/loam

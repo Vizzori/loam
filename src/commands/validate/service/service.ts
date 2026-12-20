@@ -38,6 +38,7 @@ import { generatedContractFindings } from "./contracts/generated.js";
 import { evidencePinFindings } from "./evidence-pins.js";
 import { spineFindings } from "./spine.js";
 import { eventAxisFindings } from "./events/events.js";
+import { schemaAxisFindings } from "./schemas/schemas.js";
 import { archAxisFindings, readServiceSpecs } from "./specs.js";
 import { modelFindings } from "./model/grade.js";
 import { divergedFindings } from "./model/diverged.js";
@@ -96,8 +97,8 @@ interface ServiceCheck {
    * whether a landscape parse error's details are repeated here. Under --all
    * they are not — the landscape target already carries them once, and N copies
    * of one parser's cascade is the whole report. Under --all --base the
-   * landscape is a target only when the branch changed `architecture/`, so the
-   * caller states this per run (`validate.ts`'s `serviceTarget`) rather than
+   * landscape is a target only when a document it grades changed
+   * (`ValidateScope.landscape`), so the caller states this per run (`validate.ts`'s `serviceTarget`) rather than
    * inferring it from `preloaded`: a map handed in is not a map reported.
    */
   landscapeReported?: boolean;
@@ -280,6 +281,9 @@ export async function validateService(check: ServiceCheck): Promise<TargetReport
       fleet,
     })),
   );
+  // The document-contract axis — the JSON Schemas under schemas/ and every token naming one (./schemas/schemas.ts).
+  const schemaReqs = [{ file: "spec.md", requirements: livingReqs }, { file: "arch.spec.md", requirements: archReqs }];
+  findings.push(...(await schemaAxisFindings({ docsDir, service, paths, reqs: schemaReqs, land, landSvcOf, known, fleet })));
   findings.push(
     ...(await archAxisFindings({
       service,

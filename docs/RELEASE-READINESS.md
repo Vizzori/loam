@@ -40,7 +40,7 @@ Before tagging:
 1. Bump `package.json` and `package-lock.json` to the intended version.
 2. Move release notes from `Unreleased` to a dated `## [version] - YYYY-MM-DD` changelog section.
 3. Complete the security review against one digest-bound `release:pack` candidate.
-4. Confirm CI is green on Node 22.22.3 and Node 24, including the installed-tarball smoke.
+4. Confirm CI is green on Node 22.23.3 and Node 24, including the installed-tarball smoke.
 5. From a clean checkout, run `npm run release:check -- --tag v<version>`. Any blocker stops the
    release.
 6. Review `npm pack --dry-run` contents and ensure no internal fleet artifacts or credentials are

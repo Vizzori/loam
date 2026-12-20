@@ -10,6 +10,578 @@ case for a change — the alternative that was rejected, the defect it came from
 generalises — lives where it is maintained: [SCHEMA.md](SCHEMA.md) for the rule,
 [ROADMAP.md](ROADMAP.md) for the priority and its exit criteria, and the commit that landed it._
 
+Six changes since `0.2.0-alpha.22`: standalone JSON Schema documents become contracts beside
+OpenAPI and AsyncAPI (the first section below, which states its own codes and what moves on
+upgrade), six defects found while authoring a real docs repo across two features in flight are
+fixed (the six sections after it), defects met walking one feature through loam in Ukrainian are
+fixed (the five sections after those, through the `loam diff` one), traps a team fell into on that
+same walk are fixed (the sections after those), a use case production no longer runs can be
+marked dormant, with the reason (the dormant-flow section, which states its own code and payload
+keys), and the docs repo can state where each service's code is checked out, in
+`architecture/repos.yaml` (the `repos.yaml` section, which states its own command, codes and what
+moves on upgrade). The last section corrects WORKFLOW's OpenCode permission rule.
+
+The six fixes added one stable code, `delta.element-pending`, and renamed or retired none. They
+added one payload value, an `element` reason in `loam dependencies --json`'s `edges[].reasons`,
+and no flag or command.
+
+The fixes from the Ukrainian walk add no code, flag, command or payload key. On the next
+`loam gherkin` they rename the generated `.feature` files of requirements whose names hold a
+letter or sign the old rule rewrote or dropped and the new one keeps (among them `й`, `ї`, `ў`,
+`ё`, kana with dakuten, Devanagari and other Indic vowel signs, Hangul, accented Greek; a Latin
+accent still folds). Every other living name, Latin or not, keeps its file, unless the old rule
+numbered it past one of those: `Міи платіж` after `Мій платіж` moves from `міи-платіж-2.feature`
+to the bare name, and a third name slugging alike from `-3` to `-2`. A feature's file can also
+move, since `loam gherkin <FEAT>` now numbers as the living run does.
+`loam new --title` names a new feature directory by the same rule; a directory that exists keeps
+its name. `loam diff`'s `notCompared` gains values (the `loam diff` section); the key stays.
+`path` in `loam gherkin --json` can name a file under a name the run did not plan, and
+`deleted[]` one under a name it did or, from `loam gherkin <FEAT>`, a file another scope wrote
+(the file-under-any-name section).
+
+The trap fixes added no code, flag, command or payload key.
+
+Exit codes and one refusal code move after upgrading. `loam validate --feature` and `--all` exit 0
+(`valid: true`) on a feature that only waits for another feature in flight to add an element it
+draws. They used to exit 1, so the exit code alone no longer says the archive will take it. In
+`loam status` that feature reads `stage: "blocked"`, lists the other feature in `blockedBy` and gets
+`next.archive-first`. `loam archive` refuses it with `not-coherent` (exit 1), and `--approve` does
+not move that. It used to answer `merge-failed`, or archive at exit 0 when nothing it added used the
+element. Both `validate` forms exit 1 on a feature whose routed service model would not parse, which
+they used to pass. Under `--strict` the exit code can move either way: a `c4.op-ungoverned` warning
+disappears where another feature in flight governs the operation, and a `delta.element-pending`
+warning can appear, and so can `gherkin.missing` where a requirement's file sits under another name:
+`loam gherkin --service` keeps the in-flight file without writing the living one beside it, and
+`loam gherkin <FEAT>` deletes the living one. Where an in-flight file's name has become another
+requirement's (after the slug change, or after another feature's archive renumbers the suite), the
+living run keeps that file for both, writes nothing for the other one and deletes any file it had
+under another name, so `gherkin.missing` can appear there too. `loam gherkin <FEAT>` exits 1 with
+`gherkin-conflict` where it used to exit 0 and write a second file, when another feature in flight
+holds the requirement's file under another name (the file-under-any-name section). It exits 1 the
+same way where it used to exit 0 when it and another feature in flight change one requirement under
+different headings, one or both renaming it by `Requirement-ID:`: both now plan the living file's
+name, and whichever runs second refuses. It also reads the service's living specs now, so it exits 1
+with `repository-unavailable` where a living `spec.md` or `arch.spec.md` is not UTF-8, and with
+`internal` where one cannot be read, as `loam gherkin --service` already did. It exits 0 where it
+used to exit 1 with `gherkin-conflict` when the file it refused on was another requirement's, named
+by a `-2` counter it no longer runs over its own delta alone. `loam validate --all --base <ref>`
+exits 1 on a branch that changed only `capabilities/`, `glossary/` or `AGENTS.md` when the landscape
+carries an error, including one the branch did not write, where it graded nothing and exited 0;
+under `--strict` it also exits 1 on that vocabulary's warnings, including ones already at the base.
+The same holds for a branch that changed only the root `likec4.config.json` or a `subsystem.yaml`,
+and under `--strict` it also exits 1 on the map's own warnings — the ones a branch changing
+`architecture/` owes — including ones already at the base. Under `--strict`, `validate` can also
+exit 1 on an `api.op-unconsumed` warning that an edge calling the same operationId on another
+service used to silence.
+
+### Added — standalone JSON Schema documents as contracts: `schemas/<name>.schema.json`
+
+Six finding codes were added — `schema.invalid`, `schema.id-duplicate`, `schema.ref-unresolved`,
+`schema.remove-target-missing`, `schema.remove-consumed` and `spine.schema-undefined` — and one
+ok confirmation, `schema.valid`. One requirement line (`Schemas:`), one edge metadata key
+(`schema`), two directory slots and two `--json` payload keys were added: `schemas` on `loam show`,
+and `schemas` in `dropped[].directives` on `loam delta` and `loam archive`. No command or flag was
+added, and nothing was renamed or retired.
+
+- **Upgrading can turn a green `loam validate --all` red on content written before this release.**
+  loam now reads three things it used to ignore: a requirement line starting `Schema:` or `Schemas:`
+  (either spelling, any case, outside a fenced block), an edge's `metadata { schema … }` key, and any
+  `.json` file in a service's `schemas/` directory. Prose such as `Schema: the v2 payload`, an edge
+  key naming a database schema, or an existing `schemas/order.json` now reports
+  `spine.schema-undefined` or `schema.invalid` (error), and the run exits 1. Reword the line, rename
+  the key, or move files that are not contracts out of `schemas/`.
+
+- **A service publishes the JSON documents it writes as contracts**, one JSON Schema per file under
+  `services/<svc>/schemas/<name>.schema.json`. `$schema` is required and names 2020-12, 2019-09
+  or draft-07. A service with no `schemas/` directory, and no token naming one, is never graded on
+  this axis.
+- **`loam validate --service <id>` grades the documents.** `schema.invalid` (error) for a file
+  that does not parse, is misnamed, declares no draft loam reads, has a keyword of the wrong shape,
+  or is a `.json` file in `schemas/` not named `<name>.schema.json`. `schema.id-duplicate`
+  (error) for two documents declaring one root `$id`. `schema.ref-unresolved` (error) for a
+  `$ref` that resolves to nothing inside the docs repo — loam never fetches a URL. A living schema
+  carrying the feature-only `x-loam-remove` marker is `schema.invalid` too. `schema.valid` (ok) when
+  every document is clean.
+- **The corpus names a schema as `<service>/<name>`**: on a fleet-map edge,
+  `metadata { schema 'review-service/review-verdict' }`, and on a requirement,
+  `Schemas: review-service/review-verdict` (a comma-separated list, in `spec.md` or
+  `arch.spec.md`). A token that names no published schema is `spine.schema-undefined` (error), with
+  the nearest name when one is close. A requirement's line is graded on the service whose document
+  carries it; an edge's token on the owner the token names when that is a fleet service, otherwise
+  on the edge's source service, otherwise its target — the `--json` target a consumer filters by.
+- **A feature changes a schema by whole files** under `features/<FEAT>/specs/<svc>/schemas/`: a new
+  name creates the living file, an existing one replaces it byte for byte, and a document holding
+  exactly `{ "x-loam-remove": true }` retires it. `loam validate --feature` and the archive gate
+  grade every delta against the tree the archive would leave. `schema.invalid` and the new
+  `schema.remove-target-missing` (a retirement of a schema the service does not publish) are never
+  overridable by `--approve`. The new `schema.remove-consumed` (error, `--approve` overrides it)
+  refuses a retirement that an edge, a living requirement or another schema's `$ref` still names, and
+  fails closed: a map that does not parse, or a spec that does not read, counts as a consumer. `loam archive` copies the
+  graded bytes and prints `schema: <svc>/<name> — created|replaced|retired <path>`; `loam unarchive`
+  restores them.
+- **A schema-only service delta owes no requirement.** An untouched `spec.md` beside it no longer
+  raises `delta.no-requirements`, and `loam status` no longer reports that service's spec as
+  missing.
+- **`loam show <svc>` lists the service's schemas** — name, draft and `$id` in the text view, and a
+  `schemas` array of `{ name, path, valid, draft, id }` in `--json`. **`loam adopt` briefs
+  `schemas/<name>.schema.json`** as an optional artifact, between `asyncapi.yaml` and `adrs/`, so
+  the brief's artifact count rises by one.
+- **`loam delta --json` and `loam archive --json` gain `schemas` in `dropped[].directives`.** A
+  replacement whose new text no longer carries a living `Schemas:` entry lists it there, as
+  `Operations:` and `Publishes:` entries already are.
+- `spec.unknown-directive` now suggests `Schemas:` for a near miss such as `Scheme:` or `Schemes:`.
+  It is a warning, so it fails a run only under `--strict`.
+- Not checked yet, and recorded in ROADMAP.md: whether a replacement is a breaking change, and two
+  features in flight replacing the same schema.
+
+### Added — `delta.element-pending`: a feature drawing an element another feature in flight introduces is waiting, not broken
+
+- **A delta that draws, as untagged context, an element the living map does not hold and another
+  active feature's delta introduces now gets `delta.element-pending` (warn, gates the archive,
+  `--approve` does not override it) instead of `delta.merge-refused` (error).** Before, the gate
+  merged the feature onto the living map alone, so an edge to a service the other feature adds read
+  as a broken merge that blamed the "untagged context", while `c4-api.op-pending` called the same
+  position a warning. `loam validate --feature` and `loam status` now exit as they do for the other
+  `*-pending` warnings, and the message names the element, the feature that introduces it and the
+  order to archive in.
+- **That feature's documents are graded against the map the other archive leaves.** The merge
+  preview merges the features it waits on first, dependencies before dependants, with the archive's
+  own merge. Flows and topology documents that used to go ungraded while `delta.merge-refused` stood
+  are now graded, so a step naming an element that will still not exist reports
+  `usecase.flow-invalid`.
+- **`loam archive` refuses such a feature with `not-coherent` until the other feature has archived,
+  and lists `delta.element-pending` with `overridable: false`.** The same case used to be refused
+  with `merge-failed`, so a script that branched on that code for it now sees `not-coherent`. A
+  delta that draws such an element but whose own additions do not need it, which used to archive,
+  is now refused too, because its flows would otherwise land naming an element the map lacks.
+- **`loam dependencies` orders the two features.** `edges[].reasons` may now hold
+  `{ "kind": "element", "element": "<id>" }`, printed as `element <id>, drawn as context and
+  introduced there`, so `order` is the order the archive accepts. That reason carries no `service`
+  field, and it can add a feature to `order`, `nodes[].dependsOn` and `cycles`. Two features each
+  drawing the other's new element form a cycle, which neither archive can break.
+
+### Fixed — `validate --feature` predicts the archive's refusal of a routed model that would not parse
+
+- The archive proves each service model it routes an addition into parses beside the merged map,
+  and refuses with `merge-failed` when one does not; the feature gate never ran that proof. An edge
+  from one new service's container to another's was called clean by `loam validate --feature` and
+  `loam status`, then refused by `loam archive`. The gate now runs the same proof and reports
+  `delta.merge-refused` (error) carrying the archive's sentence, "the merged
+  services/<id>/model.likec4 would not parse …".
+
+### Fixed — an edge from a component of a newly bound service routes like the same edge from its container
+
+- An edge drawn from a component, inside a container, of a service the feature introduces to
+  another service was refused (`delta.merge-refused`, then `merge-failed`: the merged landscape
+  would not parse), while the same edge from the container archived. The routing stopped at the
+  untagged container instead of walking to the tagged service, and resolved an unbound container to
+  its own title instead of the service. It now lands in the new service's model. The second half
+  also applies to a living service whose map box is joined to `services/<id>/` by its title rather
+  than a `metadata { service }` binding: an addition inside one of its containers is routed into
+  that service's model, as it already was for a bound box.
+
+### Fixed — `loam new --new-service <id>` binds the box it scaffolds
+
+- The scaffolded `delta.likec4` now writes `metadata { service '<id>' }` on the new service's
+  element. Without it the box was joined to `specs/<id>/` by its title alone, so retitling it
+  reported `delta.service-unknown` against the specs directory, with `covers.unknown` and
+  `service.no-requirement-delta` beside it.
+
+### Fixed — `usecase.step-contested` names a repair that exists for an edge that declares no operation
+
+- When one candidate edge for a step declares no operation (an in-process library call, say)
+  beside edges that do, nothing a step's title could say selected it, and the warning's only
+  advice was to open the step with an operation the edge does not carry. A step whose title opens
+  with that edge's own title now picks it, and the hop then names no operation
+  (`usecase.step-unlinked`, as it should). The `usecase.step-contested` message gains a clause
+  naming those titles when such a candidate exists.
+
+### Fixed — `c4.op-ungoverned` is not reported beside `c4-api.op-pending` for the same call
+
+- A call to an operation another feature in flight defines and governs (`Operations:` in that
+  feature's `specs/<provider>/spec.md`) warned twice: `c4-api.op-pending` and `c4.op-ungoverned`.
+  The second was false and sent the author to the caller's spec. It is no longer reported where the
+  feature in flight that defines the operation (the one `c4-api.op-pending` names) or another one
+  governs it. Where only a feature in flight governs an operation the living contract already has,
+  nothing orders the two, so it still fires and names that feature to archive first. Otherwise its
+  message names the three places no requirement governs it (the provider's living spec, this
+  feature's delta, a feature in flight) and the provider's requirement as the place to add
+  `Operations:`.
+
+### Fixed — a generated `.feature` file is named with the letters its requirement is written in
+
+- **`loam gherkin` no longer turns the letters of a non-Latin requirement name into other letters
+  when it names the file.** `Мій платіж` was written as `міи-платіж.feature`, `Авторизация платежей`
+  as `авторизация-платежеи.feature`, `Ёлка` as `елка.feature` and `パスワード` as
+  `ハスワート.feature`; Devanagari lost its vowel signs, and a Korean name was written as decomposed
+  jamo. They are now `мій-платіж.feature`, `авторизация-платежей.feature`, `ёлка.feature`,
+  `パスワード.feature`, and a Korean name in composed syllables. Greek accents are kept as well
+  (`ταχεία-πληρωμή.feature`, was `ταχεια-πληρωμη.feature`). Latin accents still fold —
+  `Facturación diferida` is still `facturacion-diferida.feature` — so the living files of a suite
+  named in Latin script do not move (a feature's can: see the file-under-any-name section). Two
+  requirements that differ only in such a letter (`Мій платіж`, `Міи платіж`) get two names
+  instead of one name and a `-2`.
+- **After upgrading, the next `loam gherkin` renames those files in the service repo.** It lists
+  the old file as deleted (`deleted[]` in `--json`) and writes the new one, so the commit shows a
+  rename. `loam validate --service` and `--strict` keep reading `gherkin.current` for a suite written
+  under the old names — scenarios are matched by digest, not by file name — and `loam verify
+  --results` confirms the same scenarios. A cucumber profile or CI step that names a generated file
+  by its path needs the new name. A file of a feature in flight is renamed by that feature's own
+  `loam gherkin <FEAT>`; until then `loam gherkin --service <id>` keeps it under the old name. No
+  code, flag, command or payload key was added.
+- **Where two requirements of a service differ only in such a letter and one is in flight, run that
+  feature's `loam gherkin <FEAT>` before `loam gherkin --service <id>`.** Its file keeps the old
+  name, which is now the other requirement's name. Until it moves, a living run lists the other
+  requirement as `kept` under that file, deletes its `-2` file and writes nothing for it, so
+  `loam validate --service` reports its scenarios as `gherkin.missing`. The feature's own run moves
+  its file, and the next living run writes the other one.
+
+### Fixed — `loam gherkin` finds a requirement's file under any name
+
+- **`loam gherkin <FEAT>` refuses with `gherkin-conflict` (exit 1) when another feature in flight
+  holds the requirement's file under another name.** It looked only under the name it would write,
+  so a file moved into a subfolder of `<gherkinDir>/loam/` or renamed went unseen: the run exited 0
+  and wrote a second file for the requirement, and the runner tested it twice. A file is matched to
+  its requirement by its `Feature:` name and its axis (`@architecture` or not). `conflicts[].path`
+  names the other feature's file under the name it has, and two entries can name one file. A run
+  whose planned file already holds its own emission still regenerates it.
+- **`loam gherkin --service <id>` keeps such a file and writes nothing for its requirement.** Its
+  `files[]` entry reads `action: "kept"` with `path` naming the in-flight file, subfolder included;
+  it used to be `written` or `replaced` under the planned name, beside it. A file already under the
+  planned name (a living copy an earlier run wrote, or a file without loam's stamp) is deleted and
+  listed in `deleted[]`. The text view prints a kept file by its own path.
+- **`loam gherkin <FEAT>` deletes a stamped file for a requirement it writes when that file sits
+  under another name and no feature in flight holds it** — a living emission, or the file of a
+  feature that was archived or abandoned before its own run moved it, whether it was moved into a
+  subfolder, renamed, or named by the loam before this release. It used to write its own file
+  beside it, and the runner tested the requirement against both texts until the next
+  `loam gherkin --service <id>`. Its `files[]` entry reads `written`, with the old file in
+  `deleted[]`, where under the same name it reads `replaced`; the text view names the file that
+  replaces it. In a living spec that repeats a requirement heading
+  (`delta.living-duplicate-requirement`), the second heading's file goes too.
+- **Either way, while that feature is in flight, `loam validate --service` reports each living
+  scenario it rewords as `gherkin.missing`**, as it already did when the two names agreed, so
+  `--strict` fails until the feature archives.
+- **A file that is the planned file under another spelling is no longer deleted.** On a
+  case-insensitive disk (Windows, macOS by default) `Authorize-a-payment.feature` is the planned
+  `authorize-a-payment.feature`: `loam gherkin --service <id>` rewrote it and then deleted it as an
+  orphan, leaving the requirement with no file at exit 0. A symlink under another name that points
+  at the planned file is kept for the same reason. A second hard link is still deleted.
+- **`loam gherkin <FEAT>` names a file as `loam gherkin --service <id>` names it, and no longer
+  overwrites another requirement's living file.** When two requirements slug alike, the `-2` counter
+  depends on which names come first. A feature numbered only its own delta, so "Authorize a
+  payment!", which the living suite numbers `authorize-a-payment-2.feature`, took
+  `authorize-a-payment.feature` in a feature that changed only it. That file is the living file of
+  "Authorize a payment", so the feature run replaced it, and that requirement went untested until
+  the feature archived. A feature run now gives each requirement it changes the name its living
+  requirement has, selected as the archive merge selects it: by `Requirement-ID:`, else by exact
+  heading, among the requirements as the delta's earlier ADDED and MODIFIED entries left them. A
+  REMOVED entry is not read, so a requirement the delta removes and also modifies keeps its living
+  name while in flight. A requirement that selects nothing numbers past every living name. So, even
+  in a suite named in Latin script, a feature's `files[].path` can differ from earlier releases:
+  `-2` where the living suite numbers the requirement `-2`, and `-3` for an ADDED that slugs like
+  two living requirements. A MODIFIED that renames a requirement by its `Requirement-ID:` replaces
+  the living file under the old heading's name. It used to write a second file under the new name,
+  and the runner ran both. After the archive, the next `loam gherkin --service <id>` moves that
+  requirement to its new name. While that feature is in flight, another feature in flight that
+  changes the same requirement plans the same file, so whichever of the two runs second refuses with
+  `gherkin-conflict` (exit 1), where both used to exit 0 unless both renamed it to the same heading.
+  An entry that repeats the old heading after such a rename numbers past every name, as the merge
+  appends it. A delta that repeats a heading gets one file per entry, and the requirement's name
+  holds the last entry, whose words the merge keeps, whether the heading is living or the delta adds
+  it. Any archive, the feature's own included, that adds, removes or renames a requirement in the
+  same `-N` sequence (slugging alike, or slugging to a numbered name such as `Capture a payment 2`)
+  can renumber the living suite: a feature that removes "Capture a payment" and modifies "Capture: a
+  payment" writes `capture-a-payment-2.feature`, and the next living run after its archive moves it
+  to `capture-a-payment.feature`.
+- **To name its files, `loam gherkin <FEAT>` reads the service's living `spec.md` and
+  `arch.spec.md`.** One that is not UTF-8 refuses the run with `repository-unavailable` (exit 1),
+  and one that cannot be read fails it with `internal` (exit 1), as `loam gherkin --service <id>`
+  already did.
+- **In a suite an earlier release wrote, a feature in flight keeps its file's name until its own
+  `loam gherkin <FEAT>` moves it.** Where that name is now another requirement's, run that
+  feature's `loam gherkin <FEAT>` first. Until it does, `loam gherkin --service <id>` lists both
+  requirements as `kept` under that one file, writes nothing for the requirement whose name it
+  took, and deletes the other's living copy. A second feature that changes that requirement
+  refuses with `gherkin-conflict` on the file. After the feature's own run, the next living run
+  writes the living file it had taken. A file an earlier release wrote under a renamed
+  requirement's new name is not found under the old one either: until the feature's own run, the
+  living run writes the old name beside it, and the runner tests both. No code, flag, command or
+  payload key was added.
+- **Another feature's archive can renumber the living suite under a feature in flight, and only the
+  feature's own `loam gherkin <FEAT>` moves its file.** The feature's file keeps the name the living
+  suite gave its requirement when the feature ran, and a living run keeps an in-flight file under
+  the name it has. When an archive gives that name to another requirement (the one it adds, or, by
+  removing or renaming one ahead of it, a living requirement that had a file), the living run lists
+  the feature's file as `kept` for that requirement too, writes nothing for it and deletes the file
+  it had under another name, and `loam validate --service` reports `gherkin.missing`, whose hint
+  names `loam gherkin --service <id>`, which does not clear it. Run the feature's
+  `loam gherkin <FEAT>`, or archive the feature, and then the living run: it writes that
+  requirement's file and clears the finding.
+
+### Fixed — `loam new --title` names the feature directory with the letters of its title
+
+- **A title in a non-Latin script no longer leaves the directory without a word of it.**
+  `loam new FEAT-130 --title "Мій платіж"` wrote `features/FEAT-130/`; it now writes
+  `features/FEAT-130-мій-платіж/`. A Latin title is no longer cut at every accented letter:
+  `Facturación diferida` was `FEAT-4-facturaci-n-diferida` and is now
+  `FEAT-4-facturacion-diferida`, and a letter with no accent to fold is kept (`Straße` was
+  `…-stra-e`, now `…-straße`). The rule is the one `loam gherkin` names a requirement's file by. A
+  title of plain ASCII letters and digits gives the same directory as before.
+- **`path` and `created[]` in `loam new --json` carry those letters.** They used to be ASCII for
+  every title. A script that reads them must decode loam's output as UTF-8: Windows PowerShell 5.1
+  decodes a native command's output in the console code page, so `path` arrives garbled unless
+  `[Console]::OutputEncoding` is set to UTF-8.
+- **A directory that exists keeps its name.** Every command still finds a feature by the id at the
+  front of its directory name, so nothing moves on upgrade. No code, flag, command or payload key
+  was added.
+
+### Fixed — `loam verify --results` no longer names a step a runner-neutral report never carried
+
+- A `loamScenarioReport` entry with `status: "failed"` was recorded as `failed at step 1
+  (report.json: <test>)`, which sent the author to the first step of a scenario whose runner said
+  nothing about where it failed. The claim's `note` — in the record, in `unconfirmed[].note` of
+  `loam verify --json` and in the text view — now reads `reported 'failed' — the entry carries a
+  status and no steps (report.json: <test>)`. The verdict is still `unconfirmed`, and a cucumber
+  report's note still names the failing step. No code, flag or payload key was added.
+
+### Changed — `loam diff` names every family of the docs repo it does not compare
+
+- **A quiet `loam diff --base` no longer reads as "nothing changed" about what it never compared.**
+  The diff compares, per service, the `services/<id>/` directory, `spec.md`'s requirements, the
+  OpenAPI operations and the AsyncAPI messages, and across services the `spec.md` or `arch.spec.md`
+  lines that name another service's operation or message. Its disclosure used to name
+  `arch.spec.md requirements` alone, so a branch that only drew a new call edge, added a capability
+  promise, changed a fleet flow or opened a feature printed `no fleet-meaningful changes` and named
+  nothing else. `notCompared` in `--json` now lists every other family, `arch.spec.md requirements`
+  still first: the `architecture/` project's elements, edges and deployment; fleet flows; capability
+  promises; obligations and permissions; service models and service flows; JSON Schemas;
+  `health.yaml` and `steps.yaml`; prose; features in flight and archived, verification records
+  included; subsystem placement; UI page-specs; and the files loam writes (`AGENTS.md`, `loam.json`,
+  `likec4.config.json`, the generated views). The human view prints them one per line under
+  `not compared — this diff says nothing about:` instead of the one `(not compared: …)` line.
+- **The entries are descriptions, not codes.** A script that compared `notCompared` with the
+  one-entry list needs the new values; one that checks for `arch.spec.md requirements` keeps working.
+  An entry leaves the list in the release whose diff learns to compare it. The key, the exit codes
+  and every finding are unchanged, and no code, flag or command was added.
+
+### Fixed — `validate --all --base` grades a branch that changed only `capabilities/`, `glossary/` or `AGENTS.md`
+
+No code, flag, path or payload key was added, changed or retired; the unscoped `validate --all` is
+unchanged. On such a branch `landscape` in the `--json` `scope` is now `true` and `targets` carries
+the `landscape` target, where the run used to grade nothing.
+
+- **A branch that changed only the capability tree, the glossary or `AGENTS.md` puts the landscape
+  in scope.** The landscape target grades all three as well as `architecture/`, but only an
+  `architecture/` path put it in a `--base` run's scope. A branch that broke a capability spec
+  (`capability.requirement-service-scoped`) or a glossary page (`link.unresolved`) and touched
+  nothing else printed "nothing was graded" and exited 0, under `--strict` too, while
+  `validate --all` over the same tree exited 1. It now exits 1 with `valid: false`.
+- **Such a branch also exits 1 on a landscape error it did not write.** Every landscape error
+  outside the fleet vocabularies is reported, wherever it is: a broken link in an `architecture/`
+  ADR that was already there at the base turns a one-line glossary edit red, without `--strict`.
+  An error in a vocabulary the branch did not change is still left out — a glossary edit does not
+  report a `capability.requirement-service-scoped` already there.
+- **Under `--strict`, such a branch fails on every warning of the vocabulary it changed, including
+  ones already there at the base** — the rule a branch editing `architecture/permissions.yaml` or
+  `architecture/capabilities.yaml` already followed. Editing any page under `glossary/` fails on
+  each `glossary.unlinked` in the glossary, so a new term nothing cites yet is red. Editing anything
+  under `capabilities/` fails on each `capability.unrealized`, `capability.requirement-unrealized`
+  and `capability.doc-missing` in the fleet, so a capability requirement written ahead of the
+  services that will realize it is red the day it is written; on the example fleet every
+  `capabilities/` edit is. Editing `AGENTS.md` fails on `agents.stale` while its stamp trails the
+  binary or it has none, and on `docs.binary-behind` while it leads. The map's own warnings
+  (`obligation.uncovered`, say) still ride only a branch that changed `architecture/`, the root
+  `likec4.config.json` or a `subsystem.yaml`, so a
+  glossary edit stays green under `--strict` while every term in the glossary is cited.
+
+### Fixed — `capability.uncovered` no longer pastes another finding's text into its own sentence
+
+- When a feature's flows could not be read over the map its merge would leave, the finding said
+  "the flow half of the join was NOT checked — <cause>, so a `#req-` claim could not be resolved
+  either way", and the cause was the raw text of whatever stopped the read: LikeC4's parser errors,
+  or the whole message of the merge refusal. On a walk that read "… Declare `relationship calls`
+  … in this change or before it, so a `#req-` claim could not be resolved either way": the remedy
+  read as the reason, and repeated a finding printed right beside it. The cause is now one clause
+  that points at that finding (`usecase.flow-invalid`, or the merge refusal). Prose only.
+
+### Fixed — a warning that gates `loam archive` is marked as one in `loam validate`'s text report
+
+- `validate` exits 0 on a warning, and a warning that gates the archive (`intent.empty`,
+  `capability.uncovered`, `delta.baseline-missing`, …) printed with the same ⚠ as an advisory one,
+  so a run read green and the archive then refused. Such a line now reads
+  `(<code> · gates archive)`, and a feature's block ends with one line counting them and naming
+  `loam archive <FEAT> --dry-run`. Rendering only: `--json` (which carries `gates`), the
+  counts and the exit code are unchanged. A text line that ended `(intent.empty)` now ends
+  `(intent.empty · gates archive)`: a script reading the text report should match the code inside
+  the parenthesis, or read `--json`.
+
+### Fixed — `loam archive`'s refusal says which of its warnings gate it
+
+- A refusal printed every warning, gating or advisory, as `⚠ <message>` and every error as
+  `✗ <message>`, with no code, though the header counted gating issues and advisory warnings
+  apart. Each warning line now ends `(<code> · gates archive)` or `(<code> · advisory, never
+  blocks)`, and an error line ends `(<code>)`. An archive that goes ahead marks its `--approve`
+  listing of gating issues the same way and ends each line of its `⚠ <n> warning(s)
+  (non-blocking)` listing `(<code>)`. Rendering only: `--json`, the refusal code and the exit
+  code are unchanged.
+
+### Fixed — `verify`'s `answers-mismatch` refusal names every channel that can answer what is left
+
+- `--results` alone with an `api.exposes` claim left over (or `--contract-results` alone with a
+  `scenario.tested` one) was told only "Record them with --record <answers.json> alongside". The
+  refusal now names the other mechanical flag for the kind left over, then `--record`, and says
+  that a claim that cannot be shown yet is answered `unconfirmed` with a `note`. Prose only: the
+  code, the exit code and the leading "… answers only the … claims" are unchanged.
+
+### Fixed — a refused federated report path says whether the file is inside the repository
+
+- `verify --service` with `--results` or `--contract-results` refused `./build/reports/r.json` (a
+  file inside the repository, spelled with `./`) and `../outside/r.json` (a file that is outside)
+  with the same path-safety sentence, "must be a canonical relative file path". The refusal now
+  reads the path as the shell meant it and either gives the spelling it accepts ("pass it as
+  build/reports/r.json") or says the file is outside the repository the attestation binds to.
+  Prose only: the spellings accepted, `answers-unreadable` and the exit code are unchanged.
+
+### Fixed — `verify --service --record` from a subdirectory says which base each flag reads
+
+- With `--service`, `--record` resolves against the working directory and `--results` /
+  `--contract-results` against the service repository's root, so from a subdirectory one spelling
+  resolved for the report and failed for the answer set with a bare ENOENT. When the answer set is
+  missing at the working-directory reading and exists at the repo-root one, the refusal now names
+  both bases and the spelling to pass. Prose only: `answers-unreadable` and the exit code are
+  unchanged, and `--record` still resolves against the working directory.
+
+### Fixed — `api.op-unconsumed` joins per service
+
+- An operation a feature adds to one service's contract counted as consumed when any edge named
+  the same operationId, whatever service the edge called — so an operation added to the wrong
+  service by mistake validated clean beside the edge that meant the right one. An edge now consumes
+  only an operation of the service it targets, the join `c4.op-ungoverned` already makes, and an
+  operationId a feature adds to two contracts is one warning per contract, not one in all. The
+  message names the service: "operation '<op>' is added to <svc>'s contract, but no architecture
+  edge consumes it there". The code and its severity (an advisory warning that never gates
+  `loam archive`) are unchanged; under `--strict` `validate` can exit 1 where it exited 0.
+
+### Fixed — a link, capability-document or glossary finding locates its own document
+
+- `link.unresolved`, `link.unreadable`, `capability.requirement-unidentified`,
+  `capability.requirement-service-scoped`, `capability.requirement-inert-join` and
+  `glossary.unlinked` carried no location of their own, so `--json` gave the target's:
+  `locations: [{ path: "architecture/landscape.likec4", role: "primary" }]` on the landscape
+  target — a file with nothing to fix in it — and the service or feature directory as `scope` on a
+  service or feature target. They now carry the document they are about as `primary`
+  (`link.unresolved` with the `line` of its first broken link), and the whole-glossary
+  `glossary.unlinked` carries `glossary` as `scope`. The three capability codes on a feature's
+  capability delta move the same way in `validate --feature`, `loam status`, `loam gate` and the
+  `issues` of `loam archive --json`, which gave the feature directory as `scope`. A CI annotation
+  built from `locations[0].path`, as CI.md's is, now names that document. Values only: the location
+  shape, code, severity and message are unchanged.
+
+### Fixed — `validate --all --base` grades a branch that changed only the root `likec4.config.json` or a `subsystem.yaml`
+
+- Both decide what the map draws — the root project file's `exclude` (`landscape.excluded`), and a
+  marker how the tree under `services/` groups (`subsystem.*`) — and their findings ride the
+  landscape target alone, which neither change put in scope. A branch that hid the map behind the
+  root `exclude` printed "nothing was graded" and exited 0 under `--strict`; one that dropped a
+  `subsystem.yaml` inside a service directory exited 0 beside the unscoped run's
+  `subsystem.marker-misplaced` error. Either change — a `subsystem.yaml` anywhere in the docs repo
+  — now puts the landscape in scope and counts as a map change, as an `architecture/` change does:
+  `landscape` in the `--json` `scope` is `true`, `targets` carries the `landscape` target, and
+  the scope line ends ", plus the landscape". Every map error fails the run, and under `--strict` so
+  does every map warning, including ones already at the base; `permissions.*`, `capability.*`,
+  `glossary.*`, `obligation.invalid`, `obligation.unapplied`, `agents.stale` and
+  `docs.binary-behind` still ride only a change to their own files.
+
+### Fixed — `usecase.flow-invalid` on a feature's flow says where an undeclared tag is declared
+
+- A flow in `features/<FEAT>/usecases/` carrying a tag no specification declares failed with
+  LikeC4's bare "Could not resolve reference to Tag named …". The message now names the first such
+  tag and says where its declaration belongs: `architecture/landscape.likec4`'s `specification`, in
+  the same change — one in the feature's `delta.likec4` never reaches its flows, and the archive
+  does not merge it. `capability.uncovered`'s "write the flow" remedy (declare each tag the map
+  lacks; a second declaration is a duplicate) and `loam explain usecase.flow-invalid` say the same.
+  A service flow under `specs/<svc>/usecases/` reads as before. Prose only: the code and the exit
+  code are unchanged.
+
+### Fixed — the delta `loam new` scaffolds no longer claims the fleet map declares its relationship kind
+
+- The scaffolded `delta.likec4` declares `relationship calls` and said "The fleet map declares the
+  same ones" — over maps that declare none, the shipped example among them. The comment now says
+  the map must declare each one it lacks, and each tag a flow carries that it lacks, in
+  `architecture/landscape.likec4`'s `specification` in the same change, and that one it already
+  declares is a duplicate. Template text only: the file `loam new` writes still declares
+  the same things.
+
+### Fixed — `loam new`'s `already-exists` refusal says what to do instead
+
+- A re-run of `loam new <FEAT> --touches <svc>` to add a service to an existing feature was told
+  only "already exists". The refusal now says `loam new` does not extend a feature and names the
+  documents the run would have written under it that the feature does not hold yet — each
+  `specs/<svc>/` file and each capability's `spec.md` — to write by hand (when it holds them all,
+  it says to edit them in place), or, while nothing in the feature is worth keeping, to delete it and
+  scaffold once with every `--touches`, `--new-service` and `--capability`. For an archived
+  feature it says to pick a new id, and that `loam unarchive <FEAT>` reopens it only by taking its
+  merge back out of the living docs. Prose only: `already-exists` and the exit code are unchanged.
+
+### Fixed — a comma-separated service list is told to repeat the flag
+
+- `--touches a,b` and `--new-service a,b` (and `loam explore a,b`) were refused with the service-id
+  grammar alone, though each part was a legal id. When every part is, the refusal now adds the
+  spelling to use (`--touches a --touches b`; separate words for `explore`). Prose only:
+  `invalid-option` and the exit code are unchanged.
+
+### Fixed — `delta.merge-refused` no longer blames the delta for a living project that does not parse
+
+- When two living `architecture/` documents declared one tag, a feature in flight whose delta adds
+  to a service's model got `delta.merge-refused` quoting only living files and ending "Fix the
+  delta, then re-run" and "Fix the delta as that says". The refusal now says that when every error
+  it quotes is in a living document and `landscape.invalid` reports the same, the living project is
+  fixed first, and its last sentence defers to the reason it quotes. The archive's `merge-failed`
+  refusal ends with the same sentence, and `loam explain delta.merge-refused` says the same. Prose
+  only.
+
+### Fixed — `loam explain obligation.unknown` says the axis is silent without `architecture/obligations.yaml`
+
+- The row said a `#obl-` tag the vocabulary does not declare is reported. With no
+  `architecture/obligations.yaml` at all nothing is: the file is the axis's opt-in, and a walk tagged
+  edges on such a fleet expecting a finding. The row now says so. Explain and agent-page prose only.
+
+### Fixed — `c4-api.op-undefined` and `spec-api.op-undefined` name the file that adds the operation
+
+- Both stopped at the fact — "<target>'s OpenAPI does not define it (contract broken)" and "not
+  defined in <svc>'s OpenAPI" — and `loam new --touches` scaffolds no `openapi.yaml`, so a walk
+  could not tell which file was meant. Each now names the feature's `specs/<svc>/openapi.yaml` by
+  its docs-relative path (for an edge, when its target is a service the fleet enumerates) and keeps
+  the other reading ("or correct the edge's op", "or correct the line"). `c4-api.op-undefined` onto a service the feature has no
+  `specs/` folder for adds that the folder owes a `spec.md` too, and `spec-api.op-undefined` adds
+  that `Operations:` in `spec.md` names the service's own operations, so one it calls on another
+  service is governed on that service's requirement. The two explain rows say the same. Prose
+  only: the codes, severities and exit codes are unchanged, and each message keeps its old opening.
+
+### Added — a dormant flow: `#dormant` on a use case, with a `Dormant:` line saying why
+
+- A use-case `dynamic view` — fleet, a service's own, or a feature's — can be tagged `#dormant`:
+  the code it draws still exists and production no longer runs it. The reason is a
+  `Dormant: <why, since when, and the evidence>` line in the view's `description`; LikeC4 accepts
+  no `metadata` on a view. The tag opts nothing in and suspends nothing: the flow's hops and tags
+  are graded as before. LikeC4 refuses an undeclared tag, so declare `tag dormant` where the
+  view's other tags are declared — the landscape's `specification` block for a fleet flow and for a
+  model that extends the map. The landscape `loam init` and `loam seed` write is unchanged.
+- One finding code was added, `usecase.dormant-unexplained` (warn, never gates): a `#dormant` flow
+  whose description has no non-empty `Dormant:` line. `loam validate --all` and `--service` report
+  it on living flows, and the feature gate (`--feature`, `loam status <FEAT>`, the archive) on a
+  feature's own `usecases/` and `specs/<svc>/usecases/` flows. `loam explain` answers it.
+- One payload key was added, `dormant` (`{reason}`; `reason` is `null` when no line says why),
+  present only on a dormant flow: in `loam context --json`'s `useCaseSteps[]` and
+  `capabilities[].useCases[]`, `loam delta --json`'s `useCases.flows[]`, `useCases.featureFlows.flows[]`, a
+  hop's `inside.flows[]` and `useCases.redraw[]`, and `loam status <FEAT> --json`'s
+  `useCases.flows[]` and `useCases.featureFlows.flows[]`. The text of all three prints
+  `DORMANT — <reason>` beside the flow. `loam list suites` does not mark one: a dormant flow still
+  counts in its suite and still keeps the promise its tags claim. `loam adopt`'s brief names the new
+  code among its checks. A flow that is not
+  dormant carries exactly the keys it did, and no command, flag or exit code moved.
+
 ### Added — `architecture/repos.yaml`: the docs repo can say where each service's code is checked out
 
 - New command `loam repo` with two verbs. `loam repo add <service> --remote <url> [--path <dir>]
@@ -50,6 +622,104 @@ generalises — lives where it is maintained: [SCHEMA.md](SCHEMA.md) for the rul
   key changed; the commands that read code (`vouch`, `gherkin`, `verify`, `sources` in `validate`)
   do not read the registry yet.
 
+### Fixed — WORKFLOW's OpenCode permission rule covers `npx loam` and says what it is for
+
+- The OpenCode row of WORKFLOW's host table said to allow `loam *`, which OpenCode already does by
+  default, and named no `npx loam` form, so its `vouch` rule missed the devDependency install. It
+  now says nothing is needed for loam to run, and a new **OpenCode** paragraph gives the rule that
+  makes `loam vouch` ask, with `npx loam` twins, in OpenCode 1.x's `permission` object and in 2.x's
+  `permissions` list. Documentation only; no code, flag or payload key changed.
+
+## [0.2.0-alpha.22] - 2026-12-09
+
+Everything on `main` since `0.2.0-alpha.21`: three gaps in the acceptance chain that let a check
+pass in silence are closed. A generated `.feature` file stamped by another loam version is compared
+like any other and reported as `gherkin.other-version` when it differs, `loam validate --service`
+grades the same repository from a subdirectory as from its root, and `loam tasks` reads a stamped
+file in a subfolder of `<gherkinDir>/loam/`. Still a prerelease on the `alpha` line. When this
+version was cut, `alpha` and `latest` both named `0.2.0-alpha.20`, and alpha.21 was tagged with its
+publish not yet approved, so a repository on either takes alpha.21's section as well as this one.
+`npm view @ybotok/loam dist-tags` is the record of what installs.
+
+Two things move after upgrading. `loam validate --strict` exits 1 on a service whose generated files
+another loam version stamped and this one would emit differently, until `loam gherkin` regenerates
+them. And `loam validate --service` run from a subdirectory of the service repo exits as a run from
+its root does, which can be either way from before. One stable code was added,
+`gherkin.other-version`, and none was renamed or retired; no flag, command or payload key was added.
+
+### Fixed — a generated file stamped by another loam version is compared, and `gherkin.other-version` reports it
+
+One finding code was added, `gherkin.other-version` (warn). No flag and no payload key was added.
+
+- **`loam validate --service`, run in the service repo, compares every generated file with what
+  this loam emits, whichever version its stamp line names.** Before, a file stamped by any other
+  version was not compared at all, and the count of skipped files appeared only inside
+  `gherkin.current`'s message, which is not printed beside any other finding. Rewriting a hand-edited
+  file's stamp to `v0.0.1` therefore hid the edit from every check. Now a file whose text matches
+  this loam's emission reads clean whatever its stamp says, so an upgrade that left the emitter alone
+  reports nothing. A file another version stamped whose text differs is `gherkin.other-version`,
+  naming the file and, in `details[]`, the scenarios. It is not `gherkin.edited`, because an emitter
+  change between two releases looks the same as an edit. A suite that used to read
+  `gherkin.current` with such a file now warns `gherkin.other-version` instead, and
+  `gherkin.current`'s message no longer carries a count of skipped files. Under `--strict`, a suite
+  that differs from this loam's emission under an older stamp now fails the run until `loam gherkin`
+  regenerates it.
+- **`loam verify <FEAT> --service <id> --results <report>` withholds a runner confirmation of a
+  scenario in such a file**, as it does for an edited one. The claim is recorded `unconfirmed`, with
+  `answered_by: runner` and a note naming the file, the version its stamp names and the regeneration.
+  Because those files are now compared, the existing `repository-unavailable` refusal for a delta
+  that is not UTF-8 also applies when the only files tagged with that feature carry an older stamp.
+
+### Fixed — `loam validate --service` run from a subdirectory grades the same repository as from its root
+
+- loam.json discovery walks upward, but `validate` resolved the service repository from the current
+  directory. A run from `src/deep/` found no generated suite there and dropped every `gherkin.*`
+  finding, `gherkin.edited` among them. It also resolved `sources:` paths, the evidence pins behind
+  `evidence.*` and the build's contract output (`contracts.openapi`) against the subdirectory. The
+  repository is now the directory loam.json was found in, as `gherkin`, `tasks`, `vouch` and
+  `verify` already resolved it. The exit code can change in both directions. A run from a
+  subdirectory no longer fails on `sources.path-missing` for paths that exist from the repository
+  root. It now reports the `gherkin.*` warnings it used to drop, so under `--strict` it fails exactly
+  when a run from the root does. No code, flag or payload key changed.
+
+### Fixed — `loam tasks` reads a stamped `.feature` file anywhere under `<gherkinDir>/loam/`
+
+- The packet read stamps only from the files directly in `<gherkinDir>/loam/`, while
+  `loam validate` and `loam verify --results` walked the whole directory. A stamped file moved into a
+  subdirectory counted as coverage for those two, but `tasks` sent its scenario back to `generate`.
+  The packet now reads the same files they do, with the same rules: symlinks followed, dot-entries
+  skipped. A directory under `<gherkinDir>/loam/` that cannot be opened is no longer skipped: the
+  packet's `stamps` reads `unknown`, as it already did for an unreadable root. No code, flag or
+  payload key changed.
+
+## [0.2.0-alpha.21] - 2026-12-08
+
+Everything on `main` since `0.2.0-alpha.20`: LikeC4 moves to 1.61.1, which needs **Node.js 22.23.3 or
+newer**, and the repository's links name `Vizzori/loam`. Still a prerelease on the `alpha` line. When
+this version was cut, `alpha` and `latest` both named `0.2.0-alpha.20`, so a repository on either
+takes this section alone. `npm view @ybotok/loam dist-tags` is the record of what installs.
+
+### Changed — LikeC4 1.61.1, and Node.js 22.23.3 or newer
+
+- The direct `likec4` dependency moves from the exact pin `1.59.2` to the exact pin `1.61.1`.
+  LikeC4 1.61 raised its own Node floor, and loam's runtime matches its direct LikeC4 dependency, so
+  the package's `engines` range for Node is now `>=22.23.3` (it was `>=22.22.3`). On an older Node 22,
+  npm warns `EBADENGINE`
+  and an engine-strict install refuses the package: install Node.js 22.23.3 or newer first. CI's floor
+  leg and the LikeC4 canary run on 22.23.3, and `release:check`, the release-artifact check,
+  `test:package` and `scripts/setup.sh` require it.
+- One diagnostic keeps its spelling across the new pin. LikeC4 1.61.1 words an
+  `import { x } from '<project>'` that names no existing project as
+  `An error occurred while resolving reference to 'x': Project <project> not found` in a workspace
+  of several projects, and as `Could not resolve reference to Element named 'x'.` in a workspace of
+  one — so the same document printed two ways depending on whether `loam validate <svc>` or
+  `loam validate --all` read it. Every loam surface now prints the second, as both kinds of
+  workspace did at 1.59.2. `likec4 validate` run directly prints LikeC4's own wording.
+- Re-measured at the new pin: `npx likec4 mcp --stdio .` on the example exposes twenty-two tools
+  (eighteen at 1.59.2), which WORKFLOW.md now says, and every LikeC4 spelling on the
+  `loam instructions loam-drawing` page still validates, which the page now says.
+- No stable code, command, flag or payload key changed.
+
 ### Changed — the repository moved to `Vizzori/loam`
 
 - The GitHub repository moved from `ybotok/loam` to
@@ -64,14 +734,6 @@ generalises — lives where it is maintained: [SCHEMA.md](SCHEMA.md) for the rul
   canonical link form, the one whose path it checks exists; a link that still names `ybotok/loam`
   is external to it and goes unchecked. `docs/RELEASE-READINESS.md` names the owner and repository
   the npm trusted publisher must match (repository tooling and docs, not shipped).
-
-### Fixed — WORKFLOW's OpenCode permission rule covers `npx loam` and says what it is for
-
-- The OpenCode row of WORKFLOW's host table said to allow `loam *`, which OpenCode already does by
-  default, and named no `npx loam` form, so its `vouch` rule missed the devDependency install. It
-  now says nothing is needed for loam to run, and a new **OpenCode** paragraph gives the rule that
-  makes `loam vouch` ask, with `npx loam` twins, in OpenCode 1.x's `permission` object and in 2.x's
-  `permissions` list. Documentation only; no code, flag or payload key changed.
 
 ## [0.2.0-alpha.20] - 2026-11-04
 

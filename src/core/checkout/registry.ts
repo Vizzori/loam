@@ -34,10 +34,19 @@ import { parseServiceId, type ServiceId } from "../kernel/ids/service.js";
 import type { DocsDir } from "../kernel/ids/dirs.js";
 import { isPathInside } from "../kernel/path-safety.js";
 import { isRecord } from "../kernel/records.js";
-import { reposPath } from "../repo/paths.js";
 
 /** The registry's docs-relative spelling, for messages and finding locations. */
 export const REPOS_FILE = "architecture/repos.yaml";
+
+/**
+ * The fleet's repository registry — where each service's code is checked out.
+ * Beside the map rather than at the root because `architecture/` is the
+ * landscape target's directory: a `--base` run grades the registry exactly
+ * when a branch edits it, the way it grades the vocabularies beside it.
+ */
+export function reposPath(docsDir: DocsDir): string {
+  return join(docsDir, "architecture", "repos.yaml");
+}
 
 /** One service's repository, as the registry states it. */
 export interface RepoEntry {

@@ -640,6 +640,16 @@ describe("the CLI, in a directory with nothing to read", () => {
     expect(res.out).toContain("what to do:");
   });
 
+  it("says an opt-in axis is silent until its vocabulary file exists — `obligation.unknown` without obligations.yaml", async () => {
+    // A walk tagged edges `#obl-…` on a fleet with no architecture/obligations.yaml
+    // and read "reported" here; nothing was, because the file is the opt-in.
+    const dir = await unwiredDir();
+    const res = await runLoam(dir, "explain", "obligation.unknown", "--json");
+    expect(res.code, res.out).toBe(0);
+    const meaning: string = JSON.parse(res.stdout).entries[0].meaning;
+    expect(meaning).toContain("architecture/obligations.yaml does not exist");
+  });
+
   it("explains a code graded in two tables with both contexts", async () => {
     const dir = await unwiredDir();
     const res = await runLoam(dir, "explain", "spec.merge-conflict", "--json");
@@ -932,8 +942,12 @@ describe("a refusal names its own code, and the name resolves", () => {
 });
 
 describe("every string the text view prints as a code is one `loam explain` answers", () => {
-  /** `  (some.code)` at the end of a finding line — the shape validate appends, and nothing else. */
-  const TRAILING_CODE = /\s\s\(([a-z][a-z0-9-]*\.[a-z0-9.-]+)\)$/;
+  /**
+   * `  (some.code)` at the end of a finding line — the shape validate appends — or
+   * `  (some.code · gates archive)` on a warning that gates the archive, whose code half
+   * must be just as explainable.
+   */
+  const TRAILING_CODE = /\s\s\(([a-z][a-z0-9-]*\.[a-z0-9.-]+)(?: · gates archive)?\)$/;
 
   it("swept off real reports, not off the table the renderer reads", async () => {
     const project = await makeProject(coherentFixture());

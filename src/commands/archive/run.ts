@@ -35,6 +35,7 @@ import { issueJson, printPlan, refuseJson, writeAction, type ArchiveOptions } fr
 import { planCapabilities, planGlossary, planSpecs } from "./plan/specs.js";
 import { planOpenapiContracts } from "./plan/contracts/openapi.js";
 import { planAsyncapiContracts } from "./plan/contracts/asyncapi.js";
+import { planSchemaContracts } from "./plan/contracts/schemas.js";
 import { contractConsumers } from "./plan/contracts/consumers.js";
 import { planDeployments, planFlows, planLandscape, planServiceFlows } from "./plan/landscape.js";
 import { planFeatureLinks, planInboundLinks } from "./plan/document/links.js";
@@ -98,6 +99,8 @@ export async function archiveLocked(
   const contracts = { ...read, consumers: contractConsumers(read) };
   await planOpenapiContracts(contracts, gated, planned, say);
   await planAsyncapiContracts(contracts, gated, planned, say);
+  // The document contracts: whole-file copies the gate graded (./plan/contracts/schemas.ts).
+  await planSchemaContracts(read, gated, planned, say);
   // `read`, not `config`: the C4 merge now asks which services own their own
   // interior, and that answer comes from the fleet enumeration this run has
   // already paid for.

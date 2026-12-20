@@ -21,6 +21,7 @@ import { FleetContext } from "../../fleet-context.js";
 import { compareIds, type FeatureEntry, type ServiceEntry } from "../../repo/entries.js";
 import { featurePaths, featureSpecPaths, landscapePath } from "../../repo/paths.js";
 import { carriesServiceFlows } from "../../usecases/delta/service/slot.js";
+import { carriesSchemaDeltas } from "../../jsonschema/delta/delta.js";
 import { featureTitle, listFeatures, listServices } from "../../repo/repo.js";
 import { introducingFeatures } from "../../projection/introduced.js";
 import { contractEvidence, contractOwners, contractsHeldElsewhere, owesContract } from "../contracts.js";
@@ -245,7 +246,7 @@ async function fleetFeature(
     // template comment, which the feature form reports `missing` through
     // `delta.no-requirements`; read here off the scan, never a coherence run.
     const written = scans.some((s) => s.service === svc && s.requirements > 0);
-    if (!written && !carriesServiceFlows(feature.dir, svc)) missing.push(`${svc}/spec`);
+    if (!written && !carriesServiceFlows(feature.dir, svc) && !carriesSchemaDeltas(feature.dir, svc)) missing.push(`${svc}/spec`);
     // The same question featureArtifacts asks, through the same function: the
     // two forms must never disagree about whether a feature owes a contract.
     if (owesContract(living.get(svc), contracted.has(svc), evidence(svc)) && !existsSync(p.openapi)) {

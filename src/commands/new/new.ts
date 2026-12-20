@@ -17,6 +17,7 @@ import { docsRepoReady, reportDocsRepoError } from "../policy/gate.js";
 import { sayRecovered } from "../policy/format.js";
 import type { DocsDir } from "../../core/kernel/ids/dirs.js";
 import { capabilityIdProblem } from "../../core/kernel/ids/capability.js";
+import { pathSlug } from "../../core/kernel/text/slug.js";
 import { capabilityNotes } from "../../core/capabilities/authoring/notes.js";
 import { modifiedFiles, planModifies } from "./modifies.js";
 import { archSpecTemplate, deltaTemplate, intentTemplate, openapiTemplate, specTemplate } from "./templates.js";
@@ -223,11 +224,16 @@ export function registerNew(program: Command): void {
           // After a recovery the refusal must SAY the repair happened: doctor
           // told the operator to re-run this exact command, and "already
           // exists" alone reads as the fix having failed.
+          const existingDir = committed.existing?.dir ?? dir;
+          const at = repoPath(docsDir, existingDir);
+          const planned = Object.keys(files).map((rel) => ({ rel, held: existsSync(join(existingDir, rel)) }));
           return fail(
             json,
             "already-exists",
-            `Feature '${featureId}' already exists at ${repoPath(docsDir, committed.existing?.dir ?? dir)}.` +
-              (committed.recovered === null ? "" : ` (${sayRecovered(committed.recovered)} The scaffold is complete.)`),
+            `Feature '${featureId}' already exists at ${at}.` +
+              (committed.recovered === null
+                ? alreadyExistsHint(featureId, at, committed.existing?.archived === true, planned)
+                : ` (${sayRecovered(committed.recovered)} The scaffold is complete.)`),
           );
         }
         return fail(json, committed.code, committed.message);
@@ -285,6 +291,33 @@ export function registerNew(program: Command): void {
 
 function collect(value: string, previous: string[]): string[] {
   return [...previous, value];
+}
+
+/**
+ * What an `already-exists` refusal says next. `new` never extends a feature,
+ * and a walk that re-ran it with `--touches` to add a service heard only
+ * "already exists". An active feature gets the documents this run would have
+ * written that it does not hold yet, to write by hand — naming one it already
+ * holds would send the author to overwrite their own spec; an archived one is
+ * history — its id is reopened with `unarchive`, never scaffolded over.
+ */
+function alreadyExistsHint(
+  featureId: string,
+  at: string,
+  archived: boolean,
+  planned: readonly { rel: string; held: boolean }[],
+): string {
+  if (archived) return ` It is archived: pick a new id — \`loam unarchive ${featureId}\` reopens it only by taking its merge back out of the living docs.`;
+  const documents = planned.filter(({ rel }) => rel.startsWith("specs") || rel.startsWith("capabilities"));
+  const owed = documents.filter(({ held }) => !held).map(({ rel }) => rel);
+  if (documents.length > 0 && owed.length === 0) {
+    return " It already holds every document this run would write: edit them in place — `loam new` does not extend a feature.";
+  }
+  const paths = owed.length === 0 ? `${at}/specs/<svc>/spec.md` : owed.map((rel) => `${at}/${rel.split("\\").join("/")}`).join(", ");
+  return (
+    ` \`loam new\` does not extend a feature: to add to it, write ${paths} by hand — or, while nothing in ${at} is ` +
+    "worth keeping, delete it and scaffold once with every --touches, --new-service and --capability."
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -348,14 +381,17 @@ async function drawnIds(docsDir: DocsDir, touched: string[]): Promise<ReadonlyMa
 /* Naming                                                              */
 /* ------------------------------------------------------------------ */
 
+/**
+ * `<id>-<slug>`, or the bare id when the title leaves no slug. The slug is the
+ * one `loam gherkin` names a requirement's file by (core/kernel/text/slug.ts).
+ * It used to keep `[a-z0-9]` only, so a title in any other script — `--title
+ * "Мій платіж"` — slugged to nothing and the directory was the bare id with no
+ * word of the title in it, silently; an accented Latin title was cut at every
+ * accent (`Facturación` → `facturaci-n`). Every reader finds a feature by the
+ * id prefix (`featureIdFromDirName`) and every git read loam makes is `-z`, so
+ * the letters cost nothing downstream; the round-trip check above still runs.
+ */
 function featureDirName(featureId: FeatureId, title: string | undefined): string {
-  const slug = slugify(title ?? "");
+  const slug = pathSlug(title ?? "");
   return slug ? `${featureId}-${slug}` : featureId;
-}
-
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 }

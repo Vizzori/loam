@@ -51,7 +51,7 @@ export const LOAM_DRAWING: CommandContent = {
 Nothing on this page is graded. loam reads elements and relationships, never a
 view, and no check reads a relationship's kind — so a map can validate clean
 and still be a wall of tiny boxes joined by gray lines. Every spelling below was
-measured at the LikeC4 1.59.2 pin loam ships.
+measured at LikeC4 1.59.2 and validates unchanged at the 1.61.1 pin loam ships.
 
 ## Which way an arrow points — the relationship kinds
 

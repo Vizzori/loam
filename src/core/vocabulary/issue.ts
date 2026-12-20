@@ -78,7 +78,16 @@ export function issueFinding(i: Issue): Finding {
  * reason the merge refuses; the archive itself drops it from its gate and lets
  * its own plan refuse (`merge-failed`, the same sentence), so it is listed here
  * for the readers that file it — an `--approve` could not make the merge
- * succeed either way.
+ * succeed either way. `delta.element-pending` is the same mechanics one step
+ * earlier: the feature draws an element only another feature in flight
+ * introduces, and approving it would land an edge or a flow naming an element
+ * the living map does not have — the merge refuses, or worse, a flow lands that
+ * resolves against nothing. Only the other archive makes it true.
+ *
+ * `schema.invalid` and `schema.remove-target-missing` are the document-contract
+ * axis's two of the same kinds: a whole-file copy of a document that is not a
+ * schema publishes a contract no validator loads, and a retirement of a schema
+ * that does not exist retires nothing whatever is approved.
  *
  * `archive` refuses these under the same `not-coherent` envelope and spells
  * this verdict per issue as the additive `overridable` key, so a `--json`
@@ -94,7 +103,10 @@ const NEVER_OVERRIDABLE: ReadonlySet<IssueCode> = new Set<IssueCode>([
   "usecase.flow-invalid",
   "delta.specification-not-merged",
   "delta.merge-refused",
+  "delta.element-pending",
   "usecase.flow-unknown",
+  "schema.invalid",
+  "schema.remove-target-missing",
 ]);
 
 export function approveOverrides(i: Issue): boolean {
@@ -137,8 +149,10 @@ export type IssueCode =
   | "delta.nothing-tagged"
   /** the delta's additions use an element kind, relationship kind, tag or custom color that the specification of the document they would land in cannot see declared — the archive never copies a specification declaration, so its merge would not parse; declaring it in (or moving it into) architecture/landscape.likec4 is the fix, and no re-run succeeds without it */
   | "delta.specification-not-merged"
-  /** the archive's own C4 merge refuses this delta for a reason other than an undeclared specification name — an addition it cannot place, two elements bound to different services, a block it cannot carry — so `loam archive` would refuse it with `merge-failed`, naming the same reason; predicted here so `validate --feature`, `validate --all` and `status` stop calling the feature ready. Fix the delta as the reason says; no re-run succeeds without it */
+  /** the archive's own C4 merge refuses this delta for a reason other than an undeclared specification name — an addition it cannot place, two elements bound to different services, a block it cannot carry — so `loam archive` would refuse it with `merge-failed`, naming the same reason; predicted here so `validate --feature`, `validate --all` and `status` stop calling the feature ready. Fix what the reason names — the delta, or first the living architecture/ project when `landscape.invalid` reports the same errors; no re-run succeeds without it */
   | "delta.merge-refused"
+  /** the delta draws, as untagged context, an element the living map does not have and another feature in flight introduces — an ordering dependency: its documents are graded against the map that feature's merge leaves, and `loam archive` refuses this one (gating warning, never overridable) until that feature has archived. Archive it first; re-running after it lands succeeds */
+  | "delta.element-pending"
   /** E1 — a requirement governs an operation its service's OpenAPI does not define */
   | "spec-api.op-undefined"
   /** E1, softened — the operation is defined by another feature still in flight; archive that one first */
@@ -194,6 +208,19 @@ export type IssueCode =
   | "spec-event.message-pending"
   /** a delta's `Consumes:` line or tagged `consumes` edge names a message nothing would send after the merge — no service's contract as the merge leaves it, no #external element on the living map or in the delta; validate's living-side code, graded in feature scope so the archive cannot land the consumer it would report */
   | "spine.message-unproduced"
+  /* --- the document-contract axis: JSON Schemas under services/<svc>/schemas/, joined on `<service>/<name>` --- */
+  /** a schema document a feature brings (`specs/<svc>/schemas/<name>.schema.json`) that is not a schema in the draft it declares — not JSON, no supported `$schema` (2020-12, 2019-09, draft-07), a keyword of the wrong shape, a name off the grammar, a retirement carrying more than `x-loam-remove: true` — or a misnamed `.json` file beside them. validate's living-side code; never overridable, because the archive would copy a document the next `validate --all` refuses */
+  | "schema.invalid"
+  /** a schema document's root `$id` that another schema in the docs repo — as the merge would leave it — also declares; a `$ref` to that URI lands on whichever one a validator loaded first. validate's living-side code */
+  | "schema.id-duplicate"
+  /** a `$ref` that resolves to nothing inside the docs repo — in a schema this feature brings, or in a living schema this feature's replacement takes the target out of. validate's living-side code; loam never resolves a reference over the network */
+  | "schema.ref-unresolved"
+  /** a feature document `{ "x-loam-remove": true }` for a schema the service does not publish — the archive would remove nothing while reporting a retirement; `--approve` cannot make it exist */
+  | "schema.remove-target-missing"
+  /** the feature retires a schema the fleet would still name after the merge — an edge's `metadata { schema }` in `architecture/`, a living requirement's `Schemas:` line this feature does not remove, another schema's `$ref` — or one it could not rule out because the map or a spec file does not read */
+  | "schema.remove-consumed"
+  /** an edge's `metadata { schema }` or a requirement's `Schemas:` entry naming a `<service>/<name>` that no schema document defines — as the merge would leave the tree, at feature scope. validate's living-side code, graded in feature scope too */
+  | "spine.schema-undefined"
   /** a tagged edge's `publishes`/`consumes` key sits on an end that is infrastructure (a topic, queue or store, which neither publishes nor consumes) while a service sits at the other end — `publishes` binds the SOURCE and `consumes` the TARGET, so the key binds nothing and nothing grades it; an `#external` system at that end is an outside party and never raises it; validate's living-side code, graded in feature scope too. Warn: the drawing is legal, the link is lost */
   | "spine.message-unbound"
   /** W1 — an operation is called but no requirement governs it */
@@ -332,6 +359,8 @@ export type IssueCode =
   | "usecase.flow-unknown"
   /** an `#obl-` tag on a flow inside one service's own project — beside its model, or in a feature's `specs/<svc>/usecases/` — where no obligation can be carried: a flow's obligation tag applies to every hop of a FLEET flow, and inside a service the obligation is met by the arch requirement whose `Covers:` names it, which that flow keeps with `#req-`. validate's service-scope error, graded in feature scope; the twin of `usecase.capability-unresolved`'s placement arm */
   | "usecase.obligation-misplaced"
+  /** a feature's own flow — in `features/<FEAT>/usecases/` or a service's `specs/<svc>/usecases/` — tagged `#dormant` with no non-empty `Dormant:` line in its description saying why production no longer runs it. validate's fleet- and service-scope warning, graded in feature scope; it never gates: the document is legal, and what the missing reason costs is the next reader re-deriving the verdict */
+  | "usecase.dormant-unexplained"
   /* --- the obligation axis: a feature's own flows carrying `#obl-` --- */
   /** an `#obl-` tag on a feature's own `usecases/` flow that `architecture/obligations.yaml` does not declare — validate's fleet-scope error, graded in feature scope against the LIVING vocabulary (it is edited directly, never through a feature). An error, so it gates, and `--approve` overrides it as it does `capability.unknown` */
   | "obligation.unknown"

@@ -477,6 +477,7 @@ describe("path helpers", () => {
       archSpec: join("/docs", "services", "payment-service", "arch.spec.md"),
       openapi: join("/docs", "services", "payment-service", "openapi.yaml"),
       asyncapi: join("/docs", "services", "payment-service", "asyncapi.yaml"),
+      schemasDir: join("/docs", "services", "payment-service", "schemas"),
       runbook: join("/docs", "services", "payment-service", "runbook.md"),
       health: join("/docs", "services", "payment-service", "health.yaml"),
       steps: join("/docs", "services", "payment-service", "steps.yaml"),
@@ -503,6 +504,7 @@ describe("path helpers", () => {
       archSpec: join("/docs/features/FEAT-1-split", "specs", "payment-service", "arch.spec.md"),
       openapi: join("/docs/features/FEAT-1-split", "specs", "payment-service", "openapi.yaml"),
       asyncapi: join("/docs/features/FEAT-1-split", "specs", "payment-service", "asyncapi.yaml"),
+      schemasDir: join("/docs/features/FEAT-1-split", "specs", "payment-service", "schemas"),
     });
   });
 

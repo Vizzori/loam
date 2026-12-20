@@ -23,6 +23,7 @@ import type {
   VerificationState,
 } from "../../core/status/report.js";
 import type { FleetStatusReport } from "../../core/status/fleet/report.js";
+import { dormantLines } from "../../core/usecases/dormant/dormant.js";
 import { printFleetNext, printNext } from "./fleet-next.js";
 
 function pad(values: string[]): number {
@@ -123,6 +124,7 @@ function printUseCases(u: FeatureStatusReport["useCases"], words: { heading: str
   console.log(`\n  ${words.heading}`);
   for (const flow of u.flows) {
     console.log(`    ${flow.title ?? flow.id}  [${flow.id}]  ${flow.file}`);
+    for (const line of dormantLines(flow, "      ")) console.log(line);
     for (const step of flow.steps) {
       const label = step.title === undefined ? "" : ` '${step.title}'`;
       console.log(`      step ${step.ordinal}${label}: ${step.source} -> ${step.target}`);

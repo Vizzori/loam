@@ -13,7 +13,7 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 // is `resolveNpm`'s comment in ./lockfile-check.mjs — it moved there with the
 // lockfile check, which spawns npm too.
 const [npmCommand, ...npmPrefix] = resolveNpm();
-const MIN_NODE = [22, 22, 3];
+const MIN_NODE = [22, 23, 3];
 const MIN_OIDC_NPM = [11, 5, 1];
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
@@ -89,7 +89,7 @@ const versionMatch = typeof manifest.version === "string" ? manifest.version.mat
 
 check(manifest.name === "@ybotok/loam", "package identity is @ybotok/loam");
 check(Boolean(versionMatch), "package version is canonical semver", `package version is not canonical semver: ${manifest.version}`);
-check(manifest.engines?.node === ">=22.22.3", "package engine matches the direct dependency floor");
+check(manifest.engines?.node === ">=22.23.3", "package engine matches the direct dependency floor");
 check(manifest.publishConfig?.access === "public", "scoped package is explicitly public");
 check(manifest.publishConfig?.provenance === true, "package requests npm provenance");
 check(manifest.bin?.loam === "dist/cli.js", "loam bin points at dist/cli.js");
@@ -239,7 +239,7 @@ if (pack.status !== 0) {
 }
 
 if (options.publish) {
-  check(atLeast(tuple(process.versions.node), MIN_NODE), "publish runtime satisfies Node >=22.22.3");
+  check(atLeast(tuple(process.versions.node), MIN_NODE), "publish runtime satisfies Node >=22.23.3");
   const npmVersion = spawnSync(npmCommand, [...npmPrefix, "--version"], { encoding: "utf8" });
   const npmText = npmVersion.stdout?.trim() ?? "";
   check(

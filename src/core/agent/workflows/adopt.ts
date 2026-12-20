@@ -185,7 +185,7 @@ thin baseline that validates is thin, not done.
    \`usecase.step-unbacked\` is a hop no relationship in model.likec4 backs,
    \`usecase.step-contested\` two edges backing one hop and naming different
    operations (open the step's title with the operation id it means, then
-   punctuation),
+   punctuation; an edge declaring no operation is picked by its own title),
    \`usecase.requirement-unresolved\` a \`#req-\` tag naming no
    \`Requirement-ID:\` of this service's spec.md or arch.spec.md,
    \`usecase.capability-unresolved\` a \`#cap-\` tag beside a model (drop it — a

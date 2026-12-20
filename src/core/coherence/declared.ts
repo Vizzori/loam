@@ -51,8 +51,8 @@ export interface Declared {
   allMarkerIds: Map<string, Set<string>>;
   /** Per service: does the feature contract carry a marker with no operationId? */
   anonymousMarkers: Map<string, boolean>;
-  /** The operationIds the living contract of their service does not hold, across the whole feature — new, or revived (see `revivalCandidates`). */
-  featureApiOps: Set<string>;
+  /** Per service: the operationIds its living contract does not hold — new, or revived (see `revivalCandidates`). Keyed, because an operationId is unique only inside one contract. */
+  featureApiOps: Map<PathableService, Set<string>>;
   /**
    * Services whose FEATURE openapi.yaml exists but does not parse. Every check
    * that joins on the feature contract must suspend itself for these — an
@@ -101,7 +101,7 @@ export async function declaredByService(
     const allMarkerIds = new Map<string, Set<string>>();
     /** Per service: does the feature contract carry a marker with no operationId? */
     const anonymousMarkers = new Map<string, boolean>();
-    const featureApiOps = new Set<string>();
+    const featureApiOps = new Map<PathableService, Set<string>>();
     const unreadableApis = new Set<string>();
     const revivalCandidates = new Map<PathableService, Arrival[]>();
     const displacedOps = new Map<PathableService, Displacement[]>();
@@ -274,9 +274,8 @@ export async function declaredByService(
 
       if (featOps.length > 0) {
         const living = new Set(livingOps.filter((op) => !op.remove).map((op) => op.id));
-        for (const op of featOps) {
-          if (!op.remove && !living.has(op.id)) featureApiOps.add(op.id);
-        }
+        const added = new Set(featOps.filter((op) => !op.remove && !living.has(op.id)).map((op) => op.id));
+        if (added.size > 0) featureApiOps.set(svc, added);
 
         // Removal is exact: the feature names both an operationId and the
         // path+method slot it expects to delete. That catches stale deltas whose

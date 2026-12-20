@@ -13,10 +13,10 @@
 import { readFile } from "node:fs/promises";
 import { decodeDocument } from "../kernel/document-bytes.js";
 import { fenceTracker } from "../kernel/fences.js";
+import { KIND_RE, type DeltaKind, type Requirement, type Scenario } from "./spec.js";
 import {
-  BASED_ON_LINE_RE, CAPABILITY_LINE_RE, KIND_RE, REALIZES_LINE_RE, REQUIREMENT_ID_LINE_RE,
-  type DeltaKind, type Requirement, type Scenario,
-} from "./spec.js";
+  BASED_ON_LINE_RE, CAPABILITY_LINE_RE, REALIZES_LINE_RE, REQUIREMENT_ID_LINE_RE, SCHEMAS_LINE_RE,
+} from "./grammar/lines.js";
 
 const REQ_RE = /^###\s+Requirement:\s*(.+?)\s*$/;
 const SCN_RE = /^####\s+Scenario:\s*(.+?)\s*$/;
@@ -200,6 +200,7 @@ export function parseRequirements(md: string): Requirement[] {
         covers: [],
         publishes: [],
         consumes: [],
+        schemas: [],
         requires: [],
         capabilities: [],
         realizes: [],
@@ -254,6 +255,11 @@ export function parseRequirements(md: string): Requirement[] {
       if (mp) req.publishes = mp[1]!.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
       const mcon = /^\s*Consumes?:\s*(.+?)\s*$/i.exec(line);
       if (mcon) req.consumes = mcon[1]!.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
+      // The document-contract axis: `<service>/<name>` tokens naming JSON Schemas
+      // (core/jsonschema/). Same grammar, same keep-last quirk, same purely
+      // additive parse as every line above.
+      const msch = SCHEMAS_LINE_RE.exec(line);
+      if (msch) req.schemas = msch[1]!.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
       // The authorization axis. Same grammar, same keep-last quirk, same purely
       // additive parse — the line rides in `req.text` and therefore inside
       // `requirementDigest`, so no living document moves because loam learned

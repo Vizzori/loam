@@ -38,13 +38,13 @@ jobs:
   joins:
     runs-on: ubuntu-latest
     env:
-      LOAM: "@ybotok/loam@0.2.0-alpha.20"   # an exact version: bump it in a PR of its own, re-seeded
+      LOAM: "@ybotok/loam@0.2.0-alpha.22"   # an exact version: bump it in a PR of its own, re-seeded
       BASE: origin/${{ github.base_ref }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }          # diff reads the base out of git history
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }        # loam's floor is Node 22.22.3; `22` is the newest 22.x
+        with: { node-version: 22 }        # loam's floor is Node 22.23.3; `22` is the newest 22.x
       # every join on the map against the contracts at both ends (fails on a wrong one)
       - run: npx -y "$LOAM" validate --all --spine
       # a removed operation or message somebody still consumes (fails, naming them)
@@ -76,7 +76,7 @@ jobs:
   edges:
     runs-on: ubuntu-latest
     env:
-      LOAM: "@ybotok/loam@0.2.0-alpha.20"   # an exact version: bump it in a PR of its own
+      LOAM: "@ybotok/loam@0.2.0-alpha.22"   # an exact version: bump it in a PR of its own
       BASE: origin/${{ github.base_ref }}
     steps:
       - uses: actions/checkout@v4
@@ -113,7 +113,10 @@ field and a new optional one are the same warning to it. That half is oasdiff's,
 `asyncapi diff`'s for event contracts. A caller drawn on the map with no operation on its edge is
 listed as one nobody could check, never counted as no caller. `validate --base` grades the
 boundaries this branch changed, at full strictness, and says out loud how much of the system that
-was — a run with nothing in scope prints that it graded nothing rather than the word valid.
+was — a run with nothing in scope prints that it graded nothing rather than the word valid. A
+service or feature directory is one boundary; the fleet's own documents — `architecture/`,
+`capabilities/`, `glossary/`, `AGENTS.md`, the root `likec4.config.json` and any `subsystem.yaml` —
+are another, graded on the landscape target.
 Unscoped, neither setting is usable on a partly-documented system: `loam validate --all` is green
 over boundaries nobody has written yet, because warnings do not gate, and `--strict` over all of
 them is red from the first minute of adoption until the last one is done.
@@ -143,12 +146,12 @@ a GitLab job needs; `--json` is there when a later step wants the findings.
 ```yaml
 # .gitlab-ci.yml — in the docs repo
 fleet-joins:
-  image: node:24                  # loam's floor is Node 22.22.3
+  image: node:24                  # loam's floor is Node 22.23.3
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   variables:
     GIT_DEPTH: "0"                # --base reads history; a shallow clone may not hold the base commit
-    LOAM: "@ybotok/loam@0.2.0-alpha.20"
+    LOAM: "@ybotok/loam@0.2.0-alpha.22"
   script:
     - npx -y "$LOAM" validate --all --spine
     - npx -y "$LOAM" diff --base "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
@@ -178,7 +181,7 @@ jobs:
   docs:
     runs-on: ubuntu-latest
     env:
-      LOAM: "@ybotok/loam@0.2.0-alpha.20"   # the docs repo's pin: move them together
+      LOAM: "@ybotok/loam@0.2.0-alpha.22"   # the docs repo's pin: move them together
       SERVICE: payment-service              # this repo's "service" in its loam.json
     steps:
       # Both repositories as siblings under the workspace, the way a laptop holds
@@ -271,7 +274,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm install -g @ybotok/loam@0.2.0-alpha.20
+      - run: npm install -g @ybotok/loam@0.2.0-alpha.22
       # "../docs" is outside the workspace, so git clone rather than actions/checkout;
       # the second command takes the token back out of the clone's config
       - run: |
@@ -287,7 +290,7 @@ environment's package versions, and spell the target from the repository root, b
 script starts is not documented:
 
 ```bash
-npm install -g @ybotok/loam@0.2.0-alpha.20
+npm install -g @ybotok/loam@0.2.0-alpha.22
 DOCS="$(git rev-parse --show-toplevel)/../docs"
 git clone --depth 1 "https://x-access-token:${LOAM_DOCS_READ_TOKEN}@github.com/acme/docs.git" "$DOCS"
 git -C "$DOCS" remote set-url origin https://github.com/acme/docs.git

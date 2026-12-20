@@ -2,8 +2,9 @@
  * The active-feature dependency graph: who has to archive before whom.
  *
  * A feature depends on another when it MODIFIES or REMOVES a requirement the
- * other adds, or calls an operation the other introduces — the two ways one
- * delta can only apply after another has landed. This module is the walk that
+ * other adds, calls an operation the other introduces, or draws an element
+ * only the other's delta introduces — the three ways one delta can only apply
+ * after another has landed. This module is the walk that
  * puts `./facts.ts` and `./graph.ts` together; the reasons it attaches to each
  * edge are what makes the answer explainable rather than merely true.
  */
@@ -51,6 +52,7 @@ export async function analyzeDependencies(
   // loses their whole authored text without a word from any command.
   const changedOwners = new Map<string, Owners<ReqAt>>();
   const operationOwners = new Map<string, Owners<OpAt>>();
+  const elementOwners = new Map<string, Owners<string>>();
 
   for (const fact of facts) {
     for (const added of fact.addedRequirements) {
@@ -68,6 +70,7 @@ export async function analyzeDependencies(
     for (const operation of fact.introducedOperations) {
       addOwner(operationOwners, opIndexKey(operation), operation, fact.feature.id);
     }
+    for (const element of fact.introducedElements) addOwner(elementOwners, element, element, fact.feature.id);
   }
 
   const edgeMap = new Map<string, DependencyEdge>();
@@ -83,6 +86,11 @@ export async function analyzeDependencies(
     for (const required of fact.requiredOperations) {
       for (const owner of operationOwners.get(opIndexKey(required))?.features ?? []) {
         appendReason(edgeMap, fact.feature.id, owner, { kind: "operation", ...required });
+      }
+    }
+    for (const element of fact.requiredElements) {
+      for (const owner of elementOwners.get(element)?.features ?? []) {
+        appendReason(edgeMap, fact.feature.id, owner, { kind: "element", element });
       }
     }
   }

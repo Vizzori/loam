@@ -985,7 +985,7 @@ rows for the one target that is the whole system's shared map: `UNDRAWN` while n
 resolves to this boundary, and `EDGELESS` while an element does and no edge touches it. The map owes
 an element in the first state and edges in the second, and `landscape.instruction` says which.
 `--targets` drops the half that is identical for every service — the code walk,
-the frontmatter rules, the 53 named checks and the seventeen statements of what nothing checks — and
+the frontmatter rules, the 54 named checks and the seventeen statements of what nothing checks — and
 replaces it with a `full` field naming the one run that carries them, which is 54,833 bytes down to
 20,062 on the example fleet (measured 2026-09-04).
 
@@ -1025,7 +1025,11 @@ scope holding no target says it graded nothing rather than reporting the word va
 is graded by what in it the branch changed: a call edge the branch added or edited is checked
 against its provider's contract even when the provider is out of scope, and the fleet-wide
 vocabulary warnings (a permission, capability, obligation or glossary term nothing cites) and the
-AGENTS.md stamp ride the run only when the file that carries them changed.
+AGENTS.md stamp ride the run only when a file of that vocabulary changed. A branch that changed only
+`capabilities/`, `glossary/` or `AGENTS.md` brings the landscape into scope too, with that
+vocabulary's findings and the landscape's errors; the map's own warnings ride only a branch that
+changed `architecture/`, the root `likec4.config.json` or a `subsystem.yaml` — the files that decide
+what the map draws.
 
 **`loam gherkin`** — a feature's changed requirements, or (without a feature) the full living suite.
 Deterministic, digest-stamped, regeneration-owned; run in the service's own repo.
@@ -1269,8 +1273,9 @@ refuses `unknown-target` rather than answering an empty environment.
 
 **LikeC4's own MCP server beside loam's.** The fleet map is plain LikeC4, so LikeC4's MCP server
 runs on the same docs repo with no configuration — `npx likec4 mcp --stdio .` from the docs root
-exposed eighteen tools on the example, measured at the 1.59.2 pin loam carries: element, view and
-relationship reads, graph traversals, metadata and tag queries. Run the likec4 loam itself depends
+exposed twenty-two tools on the example, measured at the 1.61.1 pin loam carries: element, view and
+relationship reads, graph traversals, metadata and tag queries, view renders, the model's diffs, and
+what removing an element would take with it. Run the likec4 loam itself depends
 on (`npm ls likec4` names it), so the server parses the grammar loam validates. The two answer
 different questions: `loam mcp` the joins, gates and lifecycle state; `likec4 mcp` the model as a
 graph. One host entry carries both:
