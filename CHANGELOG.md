@@ -69,7 +69,8 @@ The same holds for a branch that changed only the root `likec4.config.json` or a
 and under `--strict` it also exits 1 on the map's own warnings — the ones a branch changing
 `architecture/` owes — including ones already at the base. Under `--strict`, `validate` can also
 exit 1 on an `api.op-unconsumed` warning that an edge calling the same operationId on another
-service used to silence.
+service used to silence. `loam validate --all --base <ref>` also exits 1 on a branch that deleted or
+moved a service directory, when the landscape carries an error.
 
 ### Added — standalone JSON Schema documents as contracts: `schemas/<name>.schema.json`
 
@@ -324,7 +325,8 @@ added, and nothing was renamed or retired.
   `Facturación diferida` was `FEAT-4-facturaci-n-diferida` and is now
   `FEAT-4-facturacion-diferida`, and a letter with no accent to fold is kept (`Straße` was
   `…-stra-e`, now `…-straße`). The rule is the one `loam gherkin` names a requirement's file by. A
-  title of plain ASCII letters and digits gives the same directory as before.
+  title of plain ASCII letters and digits gives the same directory as before, unless the name would
+  pass 200 bytes: it is then cut at a word, where a longer one failed in `mkdir` as `internal`.
 - **`path` and `created[]` in `loam new --json` carry those letters.** They used to be ASCII for
   every title. A script that reads them must decode loam's output as UTF-8: Windows PowerShell 5.1
   decodes a native command's output in the console code page, so `path` arrives garbled unless
@@ -489,6 +491,16 @@ the `landscape` target, where the run used to grade nothing.
   does every map warning, including ones already at the base; `permissions.*`, `capability.*`,
   `glossary.*`, `obligation.invalid`, `obligation.unapplied`, `agents.stale` and
   `docs.binary-behind` still ride only a change to their own files.
+
+### Fixed — `validate --all --base` grades a branch that deleted or moved a service
+
+- A service directory that left its place has no target of its own, and what its leaving breaks — an
+  element bound to a service nobody has (`landscape.binding-unknown`), generated views that name the
+  old place (`subsystem.views-stale`) — rides the landscape target. A branch that only deleted
+  `services/<id>/` printed "nothing was graded" and exited 0, under `--strict` too, beside the
+  unscoped run's errors. A path gone from `services/` that lies in no service directory now puts the
+  landscape in scope, and its errors fail the run, including ones already at the base. Its warnings
+  do not, because the map did not change. No code, flag or payload key was added.
 
 ### Fixed — `usecase.flow-invalid` on a feature's flow says where an undeclared tag is declared
 

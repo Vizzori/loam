@@ -52,3 +52,24 @@ export function pathSlug(text: string): string {
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
     .replace(/^-+|-+$/g, "");
 }
+
+/**
+ * `pathSlug`, cut to fit `maxBytes` of UTF-8 — at a hyphen, or inside the first
+ * word when that word alone is too long. Bytes, not characters, because that is
+ * what ext4 and APFS count a file name in: 255 of them is 127 Cyrillic letters.
+ *
+ * For a caller whose name is found by something else than its slug, as a
+ * feature directory is by its id. `loam gherkin` numbers requirements that slug
+ * alike, so cutting ITS slugs would make two requirements one name.
+ */
+export function pathSlugWithin(text: string, maxBytes: number): string {
+  const slug = pathSlug(text);
+  if (Buffer.byteLength(slug) <= maxBytes) return slug;
+  let kept = "";
+  for (const letter of slug) {
+    if (Buffer.byteLength(kept + letter) > maxBytes) break;
+    kept += letter;
+  }
+  const wordEnd = kept.lastIndexOf("-");
+  return wordEnd > 0 ? kept.slice(0, wordEnd) : kept;
+}

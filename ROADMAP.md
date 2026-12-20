@@ -1208,7 +1208,9 @@ item gets promoted — it went from here to `## Now` and from there to
     is identical to the living one.
   - **`validate --all --base` still misses** a change to a per-service `likec4.config.json` (its
     grades ride the landscape target) and `service.id-invalid` for a directory whose name is not
-    an id (the service target's own errors still exit 1). Keying each on its file is the shape.
+    an id (the service target's own errors still exit 1). Keying each on its file is the shape. It
+    also misses a service directory added beside one of the same id (`subsystem.name-collision`):
+    the walk enumerates the new copy, so no path looks out of place.
   - **`loam explain` places four landscape codes under `validate --service`** —
     `obligation.invalid`, `capability.requirement-service-scoped`, `glossary.unlinked` and
     `permissions.unenforced` sit in the fix table's service section, so explain says "when `loam
