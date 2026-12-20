@@ -38,7 +38,7 @@
  * PRODUCTION, which loam never sees — it is an authored claim, recorded with the
  * evidence an author names, exactly as `attested` is in the verification record
  * and never upgraded into anything stronger. What changes is what a reader is
- * told: every brief that lists the flow says it is dormant and why, so a person
+ * told: a brief that lists the flow says it is dormant and why, so a person
  * or an agent planning work over the service reads the verdict before deciding
  * to port, extend or retire it.
  */
@@ -97,6 +97,17 @@ export function dormantKey(view: Pick<ParsedView, "tags" | "description">): { do
 }
 
 /**
+ * The verdict as a printed brief states it under the flow's own line, or
+ * nothing for a live flow. One spelling for every text view that lists a flow:
+ * a reader who learned the line in `loam context` must find the same one where
+ * `loam delta` asks for a flow to be redrawn.
+ */
+export function dormantLines(flow: { dormant?: Dormancy }, pad: string): string[] {
+  if (flow.dormant === undefined) return [];
+  return [`${pad}DORMANT — ${flow.dormant.reason ?? "no reason given (usecase.dormant-unexplained)"}`];
+}
+
+/**
  * `usecase.dormant-unexplained` — a flow tagged `#dormant` that says nowhere why.
  *
  * A WARNING, and it never gates: the document is legal and every other grade
@@ -119,6 +130,7 @@ export function dormantFindings(view: ParsedView, where: string): Finding[] {
         `${where} is tagged #${DORMANT_TAG} and its description has no \`Dormant:\` line saying why. ` +
         "Add one — `Dormant: <why, since when, and the evidence>`, e.g. `Dormant: the shop stopped sending " +
         "ReturnCommand in 2023 (a day of prod logs and the broker's counters, 2026-12)` — or drop the tag if the flow runs. " +
+        "The reason is that one line: text on the next line is not read. " +
         "Every brief that lists the flow carries the reason, so whoever plans work over this service reads it before " +
         "deciding to port, extend or retire the flow.",
     },

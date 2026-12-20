@@ -12,6 +12,7 @@ import { type ArchSlice } from "../../core/projection/arch-slice.js";
 import { type EventSlice } from "../../core/projection/events.js";
 import { type RedrawClaim, type RedrawFlow, type ServiceUseCases } from "../../core/delta/flows/inside.js";
 import { type HopInside, type JoinedUseCase } from "../../core/usecases/join/inside.js";
+import { dormantLines } from "../../core/usecases/dormant/dormant.js";
 import { compareIds } from "../../core/repo/entries.js";
 import { type CapabilityDeltaSummary } from "../../core/capabilities/delta/summary.js";
 import { droppedSentence, type DroppedRow } from "../../core/document/apply.js";
@@ -242,6 +243,9 @@ export function printUseCases(useCases: ServiceUseCases, service: string): void 
     console.log(`Flows of ${service} this change makes untrue:`);
     for (const flow of useCases.redraw) {
       console.log(`  ${flow.file}  [${flow.id}]`);
+      // Before the fix, because it changes which fix is right: a flow nobody
+      // runs may be one to retire rather than to redraw.
+      for (const line of dormantLines(flow, "    ")) console.log(line);
       for (const claim of flow.claims) console.log(`    claims ${claim.requirement}, which this feature ${claim.change}: ${redrawFix(flow, claim)}`);
     }
     console.log();
@@ -268,6 +272,7 @@ function redrawFix(flow: RedrawFlow, claim: RedrawClaim): string {
 function printFlows(flows: readonly JoinedUseCase[], service: string): void {
   for (const flow of flows) {
     console.log(`  ${flow.title ?? flow.id}  [${flow.id}]  ${flow.file}`);
+    for (const line of dormantLines(flow, "    ")) console.log(line);
     for (const step of flow.steps) {
       const label = step.title === undefined ? "" : ` '${step.title}'`;
       console.log(`    step ${step.ordinal}${label}: ${step.source} -> ${step.target}`);
@@ -297,6 +302,7 @@ function printInside(inside: HopInside, service: string): void {
       for (const id of ids) {
         for (const f of inside.flows.filter((flow) => flow.via.includes(id))) {
           console.log(`${pad}  ${id}: ${f.id}  ${f.file}${f.origin === "feature" ? "  (this feature's)" : ""}`);
+          for (const line of dormantLines(f, `${pad}    `)) console.log(line);
         }
       }
     }

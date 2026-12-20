@@ -15,6 +15,7 @@ import { QUOTED_NOTICE } from "../../core/envelope/quoted.js";
 import { type ContextPack, type IntroducedPack } from "../../core/pack/pack.js";
 import { type PackItem } from "../../core/pack/requirement.js";
 import { type PackFeature } from "../../core/pack/features.js";
+import { dormantLines } from "../../core/usecases/dormant/dormant.js";
 
 export function printPack(pack: ContextPack | IntroducedPack): void {
   console.log(`# ${pack.service} — context pack\n`);
@@ -156,7 +157,10 @@ export function printPack(pack: ContextPack | IntroducedPack): void {
     console.log(`- ${label} (realized by: ${c.requirements.map((n) => `"${n}"`).join(", ")})`);
     // The flows that claim the capability, fleet-wide — the answer to "what is
     // this requirement FOR", which the requirement's own text rarely gives.
-    for (const flow of c.useCases) console.log(`  - flow: ${flow.title ?? flow.id} [${flow.id}]  ${flow.file}`);
+    for (const flow of c.useCases) {
+      console.log(`  - flow: ${flow.title ?? flow.id} [${flow.id}]  ${flow.file}`);
+      for (const line of dormantLines(flow, "    ")) console.log(line);
+    }
   }
   if (pack.capabilities.length > 0) console.log();
 
@@ -168,7 +172,7 @@ export function printPack(pack: ContextPack | IntroducedPack): void {
     console.log(`- ${flow.title ?? flow.id} [${flow.id}]  ${flow.file}`);
     // The verdict before the hops: a reader deciding whether to port a flow
     // reads that production no longer runs it first, not after its steps.
-    if (flow.dormant !== undefined) console.log(`  DORMANT — ${flow.dormant.reason ?? "no reason given (usecase.dormant-unexplained)"}`);
+    for (const line of dormantLines(flow, "  ")) console.log(line);
     for (const step of flow.steps) {
       const label = step.title === undefined ? "" : ` '${step.title}'`;
       console.log(`  - step ${step.ordinal}${label}: ${step.source} -> ${step.target}`);

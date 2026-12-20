@@ -30,7 +30,25 @@ const EXAMPLES = fileURLToPath(new URL("../examples/docs", import.meta.url));
 const LANDSCAPE = "architecture/landscape.likec4";
 const FLEET_FLOW = "architecture/usecases/order-notification.likec4";
 const SERVICE_FLOW = "services/order-service/usecases/place-order.likec4";
+const FEATURE_SPEC = "features/FEAT-112-retire-order-v1/specs/order-service/spec.md";
 const FEATURE_FLOW = "features/FEAT-112-retire-order-v1/usecases/legacy-notify.likec4";
+
+/** A delta that rewords ORD-PLACE, the promise the service flow claims. */
+const MODIFIES_ORD_PLACE = `## MODIFIED Requirements
+
+### Requirement: Place an order
+
+Requirement-ID: ORD-PLACE
+The service SHALL accept an order for a basket and announce it.
+
+Operations: createOrder
+Publishes: order.OrderPlaced
+
+#### Scenario: A basket becomes an order
+- **Given** a customer with a basket
+- **When** \`createOrder\` is called
+- **Then** the order is stored
+`;
 
 const REASON = "checkout-web moved to the v2 order API in 2025-03; no POST /orders in a day of prod logs (2026-12-17)";
 
@@ -238,6 +256,57 @@ describe("every brief that lists the flow carries the verdict", () => {
         .filter((f) => f.id === "order_service_uc_place_order");
       expect(inner.length).toBeGreaterThan(0);
       for (const flow of inner) expect(flow.dormant).toEqual({ reason: REASON });
+    } finally {
+      await restore();
+    }
+  }, 120_000);
+
+  it("`loam context` marks the flow under the capability it claims too, in the payload and in the text", async () => {
+    try {
+      await edit(FLEET_FLOW, (t) => markDormant(t, "cap-order-notifications"));
+      const res = await json<{ capabilities: Array<{ useCases: ContextFlow[] }> }>("context", "notification-service");
+      expect(res.code, res.out).toBe(0);
+      const flows = res.payload.capabilities.flatMap((c) => c.useCases).filter((f) => f.id === "uc_order_notification");
+      expect(flows.length).toBeGreaterThan(0);
+      for (const flow of flows) expect(flow.dormant).toEqual({ reason: null });
+
+      const text = await runLoam(workDir, "context", "notification-service");
+      const lines = text.stdout.split("\n");
+      const at = lines.findIndex((l) => l.startsWith("  - flow: ") && l.includes("[uc_order_notification]"));
+      expect(lines[at + 1]).toBe("    DORMANT — no reason given (usecase.dormant-unexplained)");
+    } finally {
+      await restore();
+    }
+  }, 120_000);
+
+  it("`loam delta` says so where it asks for the flow to be redrawn, in the payload and in the text", async () => {
+    try {
+      await edit(SERVICE_FLOW, (t) => markDormant(t, "req-ORD-PLACE", REASON));
+      // MODIFYING the promise the flow claims is what puts the flow in `redraw`.
+      await edit(FEATURE_SPEC, (t) => `${t.trimEnd()}\n\n${MODIFIES_ORD_PLACE}`);
+      const res = await json<{ useCases: { redraw: ContextFlow[] } }>("delta", "FEAT-112", "--service", "order-service");
+      expect(res.code, res.out).toBe(0);
+      const redraw = res.payload.useCases.redraw.find((f) => f.id === "order_service_uc_place_order");
+      expect(redraw?.dormant).toEqual({ reason: REASON });
+
+      const text = await runLoam(workDir, "delta", "FEAT-112", "--service", "order-service");
+      const asked = text.stdout.slice(text.stdout.indexOf("Flows of order-service this change makes untrue:")).split("\n");
+      expect(asked[1]).toContain("[order_service_uc_place_order]");
+      expect(asked[2]).toBe(`    DORMANT — ${REASON}`);
+    } finally {
+      await restore();
+    }
+  }, 120_000);
+
+  it("`loam status <FEAT>` prints it beside a fleet flow the feature's services are in", async () => {
+    try {
+      await edit(FLEET_FLOW, (t) => markDormant(t, "cap-order-notifications"));
+      const text = await runLoam(workDir, "status", "FEAT-112");
+      expect(text.code, text.out).toBe(0);
+      const lines = text.stdout.split("\n");
+      const at = lines.findIndex((l) => l.includes("[uc_order_notification]"));
+      expect(at).toBeGreaterThan(-1);
+      expect(lines[at + 1]).toBe("      DORMANT — no reason given (usecase.dormant-unexplained)");
     } finally {
       await restore();
     }

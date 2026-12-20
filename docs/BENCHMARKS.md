@@ -233,12 +233,12 @@ loam `0.2.0-alpha.22` · fleet `examples/docs` · service `payment-service` · b
 | payload | invocation | bytes | ~tokens |
 |---|---|---|---|
 | orientation, always loaded | `AGENTS.md` as `loam init --create` writes it | 9,650 | ~2,413 |
-| adopt brief | `loam adopt --service payment-service --json` | 63,950 | ~15,988 |
+| adopt brief | `loam adopt --service payment-service --json` | 64,328 | ~16,082 |
 | adopt brief, per-service part | `loam adopt --service payment-service --json --targets` | 28,254 | ~7,064 |
-| an adopt session before it reads code | the `loam-adopt` page + the full brief | 84,525 | ~21,131 |
+| an adopt session before it reads code | the `loam-adopt` page + the full brief | 84,903 | ~21,226 |
 | one code, median of 384 | `loam explain <code> --json` | 631 | ~158 |
 | one code, smallest / largest | `loam explain <code> --json` | 272 / 4,182 | ~68 / ~1,046 |
-| the whole code vocabulary | `loam explain --codes --json` | 285,436 | ~71,359 |
+| the whole code vocabulary | `loam explain --codes --json` | 285,481 | ~71,370 |
 
 | page | invocation | bytes | ~tokens | with `--no-fix-tables` | with `--fix-tables` |
 |---|---|---|---|---|---|
@@ -249,7 +249,7 @@ loam `0.2.0-alpha.22` · fleet `examples/docs` · service `payment-service` · b
 | `loam-verify` | `loam instructions loam-verify FEAT-101` | 14,937 | ~3,734 | 10,433 (~2,608) | same bytes |
 | `loam-ship` | `loam instructions loam-ship FEAT-101` | 10,290 | ~2,573 | same bytes | same bytes |
 | `loam-report` | `loam instructions loam-report` | 7,870 | ~1,968 | same bytes | same bytes |
-| `loam-codes` | `loam instructions loam-codes` | 75,553 | ~18,888 | same bytes | same bytes |
+| `loam-codes` | `loam instructions loam-codes` | 75,748 | ~18,937 | same bytes | same bytes |
 | `loam-spine` | `loam instructions loam-spine` | 20,528 | ~5,132 | same bytes | same bytes |
 | `loam-authoring` | `loam instructions loam-authoring` | 20,084 | ~5,021 | same bytes | same bytes |
 | `loam-done-check` | `loam instructions loam-done-check` | 12,882 | ~3,221 | same bytes | same bytes |

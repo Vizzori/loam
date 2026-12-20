@@ -63,4 +63,10 @@ export const SERVICE_USECASE_CHECKS: BriefCheck[] = [
     via: VIA_SERVICE,
     what: "a `.likec4` beside model.likec4 that does not parse as part of the service's LikeC4 project — no flow in it was graded; model.likec4 itself is still graded alone",
   },
+  {
+    code: "usecase.dormant-unexplained",
+    severity: "warn",
+    via: VIA_SERVICE,
+    what: "a service-local flow tagged `#dormant` — its code exists and production no longer runs it — whose description has no `Dormant:` line saying why; tag a flow only on evidence a person gives you, never because the code looks unused",
+  },
 ];
