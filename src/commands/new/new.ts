@@ -17,7 +17,7 @@ import { docsRepoReady, reportDocsRepoError } from "../policy/gate.js";
 import { sayRecovered } from "../policy/format.js";
 import type { DocsDir } from "../../core/kernel/ids/dirs.js";
 import { capabilityIdProblem } from "../../core/kernel/ids/capability.js";
-import { pathSlug } from "../../core/kernel/text/slug.js";
+import { pathSlugWithin } from "../../core/kernel/text/slug.js";
 import { capabilityNotes } from "../../core/capabilities/authoring/notes.js";
 import { modifiedFiles, planModifies } from "./modifies.js";
 import { archSpecTemplate, deltaTemplate, intentTemplate, openapiTemplate, specTemplate } from "./templates.js";
@@ -390,8 +390,9 @@ async function drawnIds(docsDir: DocsDir, touched: string[]): Promise<ReadonlyMa
  * accent (`Facturación` → `facturaci-n`). Every reader finds a feature by the
  * id prefix (`featureIdFromDirName`) and every git read loam makes is `-z`, so
  * the letters cost nothing downstream; the round-trip check above still runs.
+ * A long title is cut: past 200 bytes the name nears what a disk refuses.
  */
 function featureDirName(featureId: FeatureId, title: string | undefined): string {
-  const slug = pathSlug(title ?? "");
+  const slug = pathSlugWithin(title ?? "", 199 - featureId.length);
   return slug ? `${featureId}-${slug}` : featureId;
 }

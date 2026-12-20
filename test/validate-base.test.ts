@@ -17,7 +17,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { cp, readFile, writeFile } from "node:fs/promises";
+import { cp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -625,6 +625,55 @@ describe("loam validate --all --base — the fleet's documents outside architect
       expect(scoped.payload.scope?.landscape).toBe(true);
       expect(raised(scoped.payload)).toEqual([]);
       expect(scoped.code).toBe(0);
+    } finally {
+      await p.destroy();
+    }
+  });
+});
+
+describe("loam validate --all --base — a service that left its place puts the landscape in scope", () => {
+  for (const dir of ["services/checkout-web", "services/platform/identity-service"]) {
+    it(`deleting ${dir} fails as it does on the unscoped run`, async () => {
+      const p = await exampleFleet();
+      try {
+        commitBase(p.docsDir);
+        await rm(join(p.docsDir, dir), { recursive: true });
+        expect((await validateJson(p, "--all")).code).toBe(1);
+
+        const { code, payload } = await validateJson(p, "--all", "--base", "main");
+        expect(payload.scope?.landscape).toBe(true);
+        expect(raised(payload).filter((f) => f.target === "landscape").map((f) => f.code)).toContain("landscape.binding-unknown");
+        expect(code).toBe(1);
+      } finally {
+        await p.destroy();
+      }
+    });
+  }
+
+  it("moving a service out of its subsystem is graded: the generated views name the old place", async () => {
+    const p = await exampleFleet();
+    try {
+      commitBase(p.docsDir);
+      await rename(join(p.docsDir, "services/platform/identity-service"), join(p.docsDir, "services/identity-service"));
+      const { code, payload } = await validateJson(p, "--all", "--base", "main");
+      expect(payload.scope?.landscape).toBe(true);
+      expect(codes(payload)).toContain("subsystem.views-stale");
+      expect(code).toBe(1);
+    } finally {
+      await p.destroy();
+    }
+  });
+
+  it("a file beside the services that no service owns, and one file deleted inside a service, do not", async () => {
+    const p = await exampleFleet();
+    try {
+      await p.write("services/README.md", "# Services\n");
+      await p.write("services/order-service/NOTES.md", "notes\n");
+      commitBase(p.docsDir);
+      await p.write("services/README.md", "# The services\n");
+      await rm(join(p.docsDir, "services/order-service/NOTES.md"));
+      const { payload } = await validateJson(p, "--all", "--base", "main");
+      expect(payload.scope).toMatchObject({ landscape: false, services: ["order-service"] });
     } finally {
       await p.destroy();
     }

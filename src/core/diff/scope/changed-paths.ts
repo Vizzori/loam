@@ -34,6 +34,8 @@
  * edge is the document this branch touched and the provider is only where its
  * answer lives.
  */
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { declineDetail, gitText } from "../../provenance/git.js";
 import { repoPath, type ErrorCode } from "../../envelope/json.js";
 import { resolveBase } from "../base-git.js";
@@ -41,7 +43,7 @@ import { edgesSince } from "./edges.js";
 import type { DocsDir } from "../../kernel/ids/dirs.js";
 import { capabilityDocsDir, glossaryDir } from "../../repo/authored/paths.js";
 import type { FeatureEntry, ServiceEntry } from "../../repo/entries.js";
-import { agentsPath, rootProjectPath } from "../../repo/paths.js";
+import { agentsPath, rootProjectPath, servicesDir } from "../../repo/paths.js";
 import { SUBSYSTEM_MARKER } from "../../repo/tree/marker.js";
 
 /** Everything the narrowing needs: where to ask, what to ask about, and what there is to narrow. */
@@ -66,7 +68,8 @@ export interface ValidateScope {
    * directory of its own, so this is "did a document it grades change":
    * anything under `architecture/`, the root `likec4.config.json`, a
    * `subsystem.yaml` (`drawsMap`), the living capability tree, the glossary or
-   * AGENTS.md (`fleetDocumentRoots`).
+   * AGENTS.md (`fleetDocumentRoots`) — or did a service leave its place
+   * (`serviceLeft`).
    */
   landscape: boolean;
   /**
@@ -214,6 +217,29 @@ function fleetDocumentRoots(docsDir: DocsDir): string[] {
 }
 
 /**
+ * Did a service leave its place on this branch — deleted, or moved? True for a
+ * changed path under `services/` that is gone from the working tree and sits in
+ * no enumerated service directory.
+ *
+ * The directory that left has no target of its own, and what its leaving breaks
+ * — an element on the map bound to a service nobody enumerates
+ * (`landscape.binding-unknown`), the generated views (`subsystem.views-stale`)
+ * — rides the landscape target. A branch that deleted `services/checkout-web/`
+ * and touched nothing else used to print "nothing was graded" and exit 0 beside
+ * the unscoped run's errors. Gone from the tree is the test, not merely outside
+ * a service: a `services/README.md` somebody edits is no service's and breaks
+ * no join. The map itself did not change, so such a branch owes its errors and
+ * not its warnings (`commands/validate/scope.ts`).
+ */
+function serviceLeft(request: ScopeRequest, changed: readonly string[]): boolean {
+  const root = repoPath(request.docsDir, servicesDir(request.docsDir));
+  const dirs = request.services.map((svc) => repoPath(request.docsDir, svc.dir));
+  return changed.some(
+    (path) => inside(path, root) && !dirs.some((dir) => inside(path, dir)) && !existsSync(join(request.docsDir, path)),
+  );
+}
+
+/**
  * Narrow a `--all` run to what changed since `ref`.
  *
  * Targets are matched through the ENUMERATIONS' own directories
@@ -274,7 +300,9 @@ export async function scopeSince(request: ScopeRequest): Promise<ScopeOutcome> {
     kind: "scope",
     ref,
     commit: base.commit,
-    landscape: changed.some((path) => drawsMap(path, rootConfig) || roots.some((root) => inside(path, root))),
+    landscape:
+      changed.some((path) => drawsMap(path, rootConfig) || roots.some((root) => inside(path, root))) ||
+      serviceLeft(request, changed),
     changed,
     edges: await edgesSince(
       { docsDir, commit: base.commit, prefix: base.prefix },

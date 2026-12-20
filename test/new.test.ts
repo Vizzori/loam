@@ -124,6 +124,22 @@ describe("directory naming", () => {
     });
   });
 
+  it("cuts a long title at a word, so the name fits what a disk allows", async () => {
+    // 255 bytes is the limit on ext4 and APFS and a Cyrillic letter takes two:
+    // a title kept whole died in mkdir as `internal`, where the bare id used to do.
+    await withProject({}, async (p) => {
+      const res = await runLoam(p.workDir, "new", "FEAT-9", "--title", "платіж ".repeat(40), "--json");
+      expect(res.code, res.out).toBe(0);
+      const name = (JSON.parse(res.stdout) as { path: string }).path.split("/").at(-1)!;
+      expect(Buffer.byteLength(name)).toBeLessThanOrEqual(200);
+      expect(name).toMatch(/^FEAT-9(-платіж)+$/);
+
+      const word = await runLoam(p.workDir, "new", "FEAT-10", "--title", "ж".repeat(260), "--json");
+      expect(word.code, word.out).toBe(0);
+      expect((JSON.parse(word.stdout) as { path: string }).path).toMatch(/FEAT-10-ж+$/);
+    });
+  });
+
   it("names a directory by the same rule as a generated .feature file", async () => {
     // One rule for both writers: Latin accents fold instead of cutting the
     // word at the accent (`facturaci-n`), and other scripts keep their marks.
