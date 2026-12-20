@@ -27,13 +27,15 @@
  * exists, every service under `services/` owes it an entry (`repo.unregistered`,
  * graded in `core/checkout/findings.ts`).
  */
+import { isUtf8 } from "node:buffer";
 import { readFile } from "node:fs/promises";
-import { isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, join, resolve, win32 } from "node:path";
 import { Document, parseDocument } from "yaml";
 import { parseServiceId, type ServiceId } from "../kernel/ids/service.js";
 import type { DocsDir } from "../kernel/ids/dirs.js";
 import { isPathInside } from "../kernel/path-safety.js";
 import { isRecord } from "../kernel/records.js";
+import { breaksQuoting, remoteProblem, withoutUserinfo } from "./remote.js";
 
 /** The registry's docs-relative spelling, for messages and finding locations. */
 export const REPOS_FILE = "architecture/repos.yaml";
@@ -57,10 +59,6 @@ export interface RepoEntry {
   readonly path: string;
   /** The service's directory inside the clone, when one repository holds several services. */
   readonly subdir?: string;
-  /** Where its Gherkin lives, relative to the service's code root — loam.json's field, for the hub. */
-  readonly gherkinDir?: string;
-  /** Where its build writes its contracts, relative to the code root — loam.json's field, for the hub. */
-  readonly contracts?: { readonly openapi?: string };
 }
 
 /** An entry the registry names but loam cannot use, and why. */
@@ -92,34 +90,21 @@ function nonEmpty(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
-/** A relative path that stays below where it starts: no absolute form, no `..` step. */
-function staysBelow(path: string): boolean {
-  return !isAbsolute(path) && !path.split(/[\\/]/).includes("..");
+/** Either separator. The file is committed, so a `..\orders` typed on Windows is read on Linux too. */
+const SEPARATOR = /[\\/]/;
+
+/**
+ * Absolute on ANY system. `win32.isAbsolute` is asked on POSIX as well, for the
+ * reason `resolveInside` gives: `C:\clones\app` must not turn into a relative
+ * name merely because the question was asked on Linux.
+ */
+export function isAbsoluteAnywhere(path: string): boolean {
+  return isAbsolute(path) || win32.isAbsolute(path);
 }
 
-/** The optional string fields, checked to shape — as loam.json's are, and for its reason. */
-function optionalFields(key: string, raw: Record<string, unknown>): Omit<RepoEntry, "service" | "remote" | "path"> | EntryProblem {
-  const out: { subdir?: string; gherkinDir?: string; contracts?: { openapi?: string } } = {};
-  if (raw.subdir !== undefined) {
-    const subdir = nonEmpty(raw.subdir);
-    if (subdir === null || !staysBelow(subdir)) {
-      return { key, problem: `'${key}': \`subdir\` must be a relative path inside the clone, with no '..' step` };
-    }
-    out.subdir = subdir;
-  }
-  if (raw.gherkinDir !== undefined) {
-    const gherkinDir = nonEmpty(raw.gherkinDir);
-    if (gherkinDir === null) return { key, problem: `'${key}': \`gherkinDir\` must be a non-empty string when present` };
-    out.gherkinDir = gherkinDir;
-  }
-  if (raw.contracts !== undefined) {
-    const openapi = isRecord(raw.contracts) ? raw.contracts.openapi : null;
-    if (!isRecord(raw.contracts) || (openapi !== undefined && nonEmpty(openapi) === null)) {
-      return { key, problem: `'${key}': \`contracts\` must be a mapping with an optional \`openapi\` path` };
-    }
-    if (typeof openapi === "string") out.contracts = { openapi };
-  }
-  return out;
+/** A relative path that stays below where it starts: no absolute form, no `..` step. */
+function staysBelow(path: string): boolean {
+  return !isAbsoluteAnywhere(path) && !path.split(SEPARATOR).includes("..");
 }
 
 /** One entry of the mapping, or the reason it cannot be used — also how `repo add` vets what it is about to write. */
@@ -129,23 +114,45 @@ export function parseEntry(key: string, raw: unknown): RepoEntry | EntryProblem 
   if (!isRecord(raw)) return { key, problem: `'${key}' must be a mapping with \`remote\` and \`path\`` };
   const remote = nonEmpty(raw.remote);
   if (remote === null) return { key, problem: `'${key}': \`remote\` must be the URL its code is cloned from` };
+  const unfit = remoteProblem(remote);
+  if (unfit !== null) return { key, problem: `'${key}': \`remote\` ${unfit}` };
   // Required, never defaulted at read time: what a reader of the file sees is
   // the whole of where the code is. `loam repo add` writes the default out.
   const path = nonEmpty(raw.path);
   if (path === null) return { key, problem: `'${key}': \`path\` must say where the clone sits, relative to the docs repo (e.g. ../${key})` };
-  const optional = optionalFields(key, raw);
-  if ("problem" in optional) return optional;
-  return { service: id.id, remote, path, ...optional };
+  if (breaksQuoting(path)) return { key, problem: `'${key}': \`path\` must not hold a control character, a double quote, a backtick or \`$(\`` };
+  if (raw.subdir === undefined) return { service: id.id, remote, path };
+  const subdir = nonEmpty(raw.subdir);
+  if (subdir === null || !staysBelow(subdir)) {
+    return { key, problem: `'${key}': \`subdir\` must be a relative path inside the clone, with no '..' step` };
+  }
+  return { service: id.id, remote, path, subdir };
 }
 
-/** Parse the registry's text. Never throws: every way it can be wrong is a value. */
-export function parseRegistry(text: string): Exclude<RegistryRead, { kind: "absent" }> {
+/**
+ * Parse the registry. Never throws: every way it can be wrong is a value. Takes
+ * the BYTES, because decoding is one of those ways — a lenient decode turns each
+ * byte it cannot read into U+FFFD, and `repo add` would then write that back
+ * over what somebody typed.
+ */
+export function parseRegistry(bytes: Buffer): Exclude<RegistryRead, { kind: "absent" }> {
+  // The NUL test is for UTF-16 without a byte-order mark, which is valid UTF-8
+  // (`core/kernel/document-bytes.ts` has the history).
+  if (!isUtf8(bytes) || bytes.includes(0)) return { kind: "invalid", problem: "it is not UTF-8 text — re-save it as UTF-8" };
   // Default options keep `uniqueKeys`, so one service stated twice is a parse
   // error rather than a silent last-one-wins.
-  const doc = parseDocument(text);
+  const doc = parseDocument(bytes.toString("utf8"));
   const error = doc.errors[0];
-  if (error !== undefined) return { kind: "invalid", problem: error.message.split("\n")[0] ?? error.message };
-  const value: unknown = doc.toJS();
+  if (error !== undefined) return { kind: "invalid", problem: firstLine(error.message) };
+  let value: unknown;
+  try {
+    value = doc.toJS();
+  } catch (err) {
+    // An alias with no anchor, or aliases nested until the parser refuses to
+    // expand them: no parse error, and no value either. Thrown past here it was
+    // `internal` from every command that reads the file.
+    return { kind: "invalid", problem: firstLine(err instanceof Error ? err.message : String(err)) };
+  }
   // An empty file, or one holding only its comments, registers nothing — and
   // is still the switch: every service is then owed an entry.
   if (value === null || value === undefined) return { kind: "loaded", entries: [], problems: [] };
@@ -160,11 +167,19 @@ export function parseRegistry(text: string): Exclude<RegistryRead, { kind: "abse
   return { kind: "loaded", entries, problems };
 }
 
+/**
+ * The parser's own sentence, without the code frame under it. The parser can
+ * quote the token it stopped at, and here that token can be a remote.
+ */
+function firstLine(message: string): string {
+  return withoutUserinfo(message.split("\n")[0] ?? message);
+}
+
 /** Read the docs repo's registry. Never throws. */
 export async function readRegistry(docsDir: DocsDir): Promise<RegistryRead> {
-  let text: string;
+  let bytes: Buffer;
   try {
-    text = await readFile(reposPath(docsDir), "utf8");
+    bytes = await readFile(reposPath(docsDir));
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     // Not there — no file, or no architecture/ directory to hold one — is the
@@ -172,7 +187,7 @@ export async function readRegistry(docsDir: DocsDir): Promise<RegistryRead> {
     if (code === "ENOENT" || code === "ENOTDIR") return { kind: "absent" };
     return { kind: "invalid", problem: err instanceof Error ? err.message : String(err) };
   }
-  return parseRegistry(text);
+  return parseRegistry(bytes);
 }
 
 /** The entry for `service`, when the registry has a usable one. */
@@ -192,19 +207,29 @@ export function registryNames(read: RegistryRead, service: string): boolean {
  * `absolute` (resolves, but only on one machine), or `ok`.
  */
 export function placementOf(docsDir: DocsDir, path: string): "ok" | "absolute" | "inside" {
-  if (isPathInside(docsDir, resolve(docsDir, path))) return "inside";
+  // A drive path read on Linux names no directory there, so whether it is
+  // inside this docs repo is not a question that machine can answer.
+  if (!isAbsolute(path) && win32.isAbsolute(path)) return "absolute";
+  if (isPathInside(docsDir, checkoutDir(docsDir, { path }))) return "inside";
   return isAbsolute(path) ? "absolute" : "ok";
 }
 
-/** The clone's directory on this machine. */
+/**
+ * The clone's directory on this machine. A relative path is joined step by step
+ * over either separator; resolved as one string, `..\orders` on Linux is a file
+ * name inside the docs repo.
+ */
 export function checkoutDir(docsDir: DocsDir, entry: Pick<RepoEntry, "path">): string {
-  return resolve(docsDir, entry.path);
+  if (isAbsolute(entry.path)) return resolve(entry.path);
+  // Another system's absolute path stays as written: joined to the docs repo it
+  // would name a directory inside it, and `repo list` would say to clone there.
+  return isAbsoluteAnywhere(entry.path) ? entry.path : resolve(docsDir, ...entry.path.split(SEPARATOR));
 }
 
 /** The service's code root on this machine: the clone, or its `subdir`. */
 export function codeRoot(docsDir: DocsDir, entry: Pick<RepoEntry, "path" | "subdir">): string {
   const dir = checkoutDir(docsDir, entry);
-  return entry.subdir === undefined ? dir : join(dir, entry.subdir);
+  return entry.subdir === undefined ? dir : join(dir, ...entry.subdir.split(SEPARATOR));
 }
 
 /** The entry as the file spells it: required fields first, optional ones only when set. */
@@ -213,21 +238,27 @@ function entryRecord(entry: RepoEntry): Record<string, unknown> {
     remote: entry.remote,
     path: entry.path,
     ...(entry.subdir === undefined ? {} : { subdir: entry.subdir }),
-    ...(entry.gherkinDir === undefined ? {} : { gherkinDir: entry.gherkinDir }),
-    ...(entry.contracts === undefined ? {} : { contracts: entry.contracts }),
   };
 }
 
 /**
  * The registry's text with `entry` added at the end. `current` is the file as
- * it is (null when there is none) and must already have read as `loaded`: an
- * edit through the YAML document keeps every comment and every other entry
- * exactly as the people who wrote them spelled them.
+ * it is (null when there is none) and must already have read as `loaded`.
+ *
+ * Edited through the YAML document, so every other entry keeps its values, its
+ * order, its quoting and its comments. White space is the printer's: two-space
+ * indentation, one blank line where there were several, one space before a
+ * trailing comment. What the printer would change beyond that is undone here —
+ * it folds a scalar at 80 columns unless told not to, and it writes LF and no
+ * byte-order mark whatever the file had.
  */
 export function registryWith(current: string | null, entry: RepoEntry): string {
   const fresh = current === null || current.trim() === "";
   const doc = fresh ? new Document({}) : parseDocument(current);
   if (fresh) doc.commentBefore = HEADER;
   doc.set(entry.service, entryRecord(entry));
-  return doc.toString();
+  const printed = doc.toString({ lineWidth: 0 });
+  if (current === null) return printed;
+  const mark = current.startsWith("\uFEFF") ? "\uFEFF" : "";
+  return mark + (current.includes("\r\n") ? printed.replace(/\n/g, "\r\n") : printed);
 }

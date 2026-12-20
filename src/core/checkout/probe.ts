@@ -16,7 +16,7 @@
  */
 import { realpathSync, statSync } from "node:fs";
 import { declineDetail, gitText } from "../provenance/git.js";
-import { sameRemote } from "./remote.js";
+import { sameRemote, withoutUserinfo } from "./remote.js";
 
 export type CheckoutState =
   | { state: "present" }
@@ -52,14 +52,19 @@ function isDirectory(dir: string): boolean | null {
   }
 }
 
-/** Every remote URL the clone at `dir` knows, from `remote.<name>.url`. Empty when it has none. */
+/**
+ * Every remote URL the clone at `dir` knows, from `remote.<name>.url`. Empty
+ * when it has none. Stripped of http(s) credentials HERE, at the one read, so no
+ * caller can print a token it did not know it held; `sameRemote` ignores the
+ * user anyway, so the verdict cannot move.
+ */
 async function remoteUrls(dir: string): Promise<string[]> {
   const answer = await gitText(dir, ["config", "--get-regexp", "^remote\\..*\\.url$"]);
   // Exit 1 with no output is git's "no such keys": a clone with no remotes.
   if (answer.code !== 0) return [];
   return answer.out
     .split("\n")
-    .map((line) => line.slice(line.indexOf(" ") + 1).trim())
+    .map((line) => withoutUserinfo(line.slice(line.indexOf(" ") + 1).trim()))
     .filter((url) => url !== "");
 }
 

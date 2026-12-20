@@ -69,7 +69,7 @@ const CARRIED: readonly { carries: (code: string) => boolean; by: (docsDir: Docs
   // did not edit the file did not move it — `loam doctor` is where a binary
   // upgrade is noticed, not every map PR that happens to follow one.
   { carries: (code) => code === "agents.stale" || code === "docs.binary-behind", by: (d) => [agentsPath(d)] },
-  // The registry's own findings; `repo.unregistered` rides the service targets, never this one.
+  // The registry's own findings, and the `repo.unregistered` of each service out of scope (`./fleet/registry.ts`).
   { carries: (code) => code.startsWith("repo."), by: (d) => [reposPath(d)] },
 ];
 

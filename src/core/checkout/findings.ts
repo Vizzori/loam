@@ -23,7 +23,12 @@ const AT: FindingLocation[] = [{ path: REPOS_FILE, role: "primary" }];
 export interface RegistryGradeInput {
   docsDir: DocsDir;
   read: RegistryRead;
-  /** Every service under `services/`, at any depth — the enumeration every per-service check uses. */
+  /**
+   * Every service the docs repo holds documents for: each one under
+   * `services/`, at any depth, and each one a feature in flight carries a
+   * `specs/<id>/` for. The second half is what a service being introduced has
+   * until its feature archives, and registering it early is not a typo.
+   */
   declared: ReadonlySet<string>;
   /**
    * Every service id the fleet map stands for — an element bound with
@@ -38,8 +43,8 @@ export interface RegistryGradeInput {
 /**
  * The registry's own findings — the file and its entries — for the landscape
  * target, which is the fleet's own subject. `repo.unregistered` is not here:
- * it belongs to the service it names (`unregisteredFinding`), so a `--base`
- * run that adds a service is graded on it.
+ * it belongs to the service it names (`unregisteredFinding`), and which target
+ * carries it is the run's to decide (`commands/validate/fleet/registry.ts`).
  */
 export function registryFindings(input: RegistryGradeInput): Finding[] {
   const { docsDir, read, declared, mapBound } = input;
@@ -80,14 +85,15 @@ export function registryFindings(input: RegistryGradeInput): Finding[] {
         locations: AT,
       });
     }
-    // Bound on the map without a directory yet is the normal order — register,
-    // then adopt — so only a name NOTHING declares is the typo case.
+    // Bound on the map, or carried by a feature, without a directory yet is the
+    // normal order — register, then adopt or archive — so only a name NOTHING
+    // declares is the typo case.
     if (mapBound !== null && !declared.has(entry.service) && !mapBound.has(entry.service)) {
       findings.push({
         severity: "warn",
         code: "repo.undeclared",
         subject: entry.service,
-        message: `${REPOS_FILE} registers '${entry.service}', which is neither a directory under services/ nor bound by any element on the fleet map — a typo, or a service that was renamed or removed.`,
+        message: `${REPOS_FILE} registers '${entry.service}', which is neither a directory under services/, nor carried by a feature in flight, nor bound by any element on the fleet map — a typo, or a service that was renamed or removed.`,
         locations: AT,
       });
     }

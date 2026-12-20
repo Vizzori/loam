@@ -606,8 +606,10 @@ the `landscape` target, where the run used to grade nothing.
   `list` `{file, exists, repos, problems, unregistered}`. A row's checkout `dir` and `codeRoot`, and
   its clone's `into`, are absolute paths on this machine, as `doctor`'s docs `path` is; `path` is the
   registry's own, relative to the docs repo. `--path` must be relative and stay outside the docs
-  repo — `add` refuses an absolute one, which in a hand-written entry is only the warning below.
-  Refusals use existing codes: `no-config`, `docs-missing`, `services-missing`, `invalid-option`,
+  repo — `add` refuses an absolute one, which in a hand-written entry is only the warning below. A
+  path typed with `\` is written with `/`, and a hand-written one is read with either separator on
+  every system. `add` keeps the other entries' values, order, quoting and comments, and the file's
+  line endings. Refusals use existing codes: `no-config`, `docs-missing`, `services-missing`, `invalid-option`,
   `config-invalid`, `already-exists`, `docs-busy`, `commit-interrupted`, `merge-failed`,
   `rollback-incomplete`. `add` commits through the journaled transaction every writer uses, with the
   whole registration as its rerun.
@@ -620,12 +622,21 @@ the `landscape` target, where the run used to grade nothing.
   before. Once it exists, `loam validate` reports every service under `services/` without an entry
   as `repo.unregistered` (error, on the service's own target, so `loam validate <id>` and `--service
   <id>` from the docs repo raise it too — never on the target of the service a service repo is bound
-  to). The file's own faults ride the fleet target: `repo.registry-invalid`
-  and `repo.entry-invalid` (errors), `repo.path-inside` (error: a clone inside the docs repo is
-  invisible to an agent's code search), `repo.path-absolute` and `repo.undeclared` (warnings).
-  `validate --all --base` grades them when a branch edits the file; `validate --spine` hides the
-  whole `repo.*` family, as it hides every axis that is not a join on the map. None of them reads
-  the local clones.
+  to, nor beside `service.unknown`). The file's own faults ride the fleet target:
+  `repo.registry-invalid` and `repo.entry-invalid` (errors), `repo.path-inside` (error: a clone
+  inside the docs repo is invisible to an agent's code search), `repo.path-absolute` and
+  `repo.undeclared` (warnings; an entry for a service that a feature in flight introduces is not
+  undeclared). `validate --all --base` grades them when a branch edits the file. On such a branch the
+  fleet target also carries `repo.unregistered` for every unregistered service out of scope, so
+  creating the file or deleting an entry is red before the merge, not after it. `validate --spine`
+  hides the whole `repo.*` family, as it hides every axis that is not a join on the map. None of
+  them reads the local clones.
+- **No credential is stored or printed.** A `--remote` with a user name or a token before the host of
+  an http(s) URL is refused (`invalid-option`), a hand-written one is `repo.entry-invalid`, and
+  neither message repeats the value. Remotes read from a clone's git config lose that part before
+  `repo list` or `doctor` names them. A remote that starts with `-`, or holds white space, a control
+  character, a double quote, a backtick or `$(`, is refused the same way, and the clone both commands
+  print is `git clone -- "<remote>" "<dir>"`.
 - `loam doctor` gains two warnings: `doctor.registry-invalid`, and `doctor.checkout-mismatch` for a
   registered path holding something other than a clone of the registered remote. A path holding
   nothing is not reported.

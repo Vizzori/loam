@@ -381,7 +381,7 @@ the workspace layout differs, and that part is already isolated.
     nothing else — no `package.json`, no workspace, no separate publish. That layout tracks how many
     artifacts you publish; you publish one `bin`, and `scripts/release-check.mjs` hard-asserts it.
     It is also the one option here that is not cheaply reversible.
-23. **Do not vertical-slice by command.** `core/envelope/json.ts` is imported by 85 of the 190
+23. **Do not vertical-slice by command.** `core/envelope/json.ts` is imported by 86 of the 190
     modules in `commands/` — the entry module of every command among them; `core/envelope/config.ts`
     and `core/repo/repo.ts` by 4 and 38 of them. Slices would duplicate the hubs or produce a
     `shared/` folder — which is what `src/core/` already is.

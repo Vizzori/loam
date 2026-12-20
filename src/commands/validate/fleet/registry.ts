@@ -8,24 +8,42 @@
  * when a branch edits it (`../scope.ts`'s carried rows). A service with no
  * entry is a fact about that SERVICE, so it rides the service's target and a
  * branch that adds a service is graded on it whether or not it touched the
- * registry. What `--base` cannot see is a branch that only deletes an entry:
- * no service target is in scope, and the landscape grades only the file's
- * own findings — the unscoped `--all` is what catches it.
+ * registry.
+ *
+ * One branch breaks that split: the one that edits the file. Creating it owes
+ * every service an entry at once, and deleting an entry leaves its service
+ * without one, and neither puts any service in scope — so `--base` was green
+ * and main went red on the merge. When the file is among the changed paths, the
+ * landscape target therefore carries `repo.unregistered` for every service the
+ * run grades no target for.
  *
  * Read lazily and at most once: a `validate <FEAT>` run never asks.
  */
 import { registryFindings, unregisteredFinding } from "../../../core/checkout/findings.js";
-import { readRegistry, type RegistryRead } from "../../../core/checkout/registry.js";
+import { readRegistry, reposPath, type RegistryRead } from "../../../core/checkout/registry.js";
 import type { LoadedDoc } from "../../../core/c4/likec4.js";
 import { elementService } from "../../../core/c4/resolve/service.js";
+import { touched, type ValidateScope } from "../../../core/diff/scope/changed-paths.js";
+import { repoPath } from "../../../core/envelope/json.js";
 import type { DocsDir } from "../../../core/kernel/ids/dirs.js";
-import type { ServiceEntry } from "../../../core/repo/entries.js";
+import type { FeatureEntry, ServiceEntry } from "../../../core/repo/entries.js";
 import type { Finding, TargetReport } from "../../../core/vocabulary/report.js";
 import { drawnSystems } from "./census.js";
 
+/** What the landscape target's half of the grade needs from the run. */
+export interface FleetRegistryAsk {
+  /** The parsed map, or null when the repo draws no fleet. */
+  land: LoadedDoc | null;
+  /** The run's FULL enumerations, whatever `--base` narrowed them to. */
+  services: readonly ServiceEntry[];
+  features: readonly FeatureEntry[];
+  /** The `--base` narrowing, or null on an unscoped run. */
+  scope: ValidateScope | null;
+}
+
 export interface RegistryGrades {
-  /** The registry file's own findings, for the landscape target. */
-  fleet(land: LoadedDoc | null, declared: readonly ServiceEntry[]): Promise<Finding[]>;
+  /** What the landscape target carries: the file's own findings, and what `--base` would otherwise miss. */
+  fleet(ask: FleetRegistryAsk): Promise<Finding[]>;
   /** The service target with `repo.unregistered` added when it is owed. */
   service(report: TargetReport): Promise<TargetReport>;
 }
@@ -55,12 +73,24 @@ export function registryGrades(docsDir: DocsDir, bound: string | undefined): Reg
   let read: Promise<RegistryRead> | undefined;
   const registry = (): Promise<RegistryRead> => (read ??= readRegistry(docsDir));
   return {
-    async fleet(land, declared) {
-      const ids = new Set<string>(declared.map((entry) => entry.id));
-      return registryFindings({ docsDir, read: await registry(), declared: ids, mapBound: mapServices(land, ids) });
+    async fleet({ land, services, features, scope }) {
+      const living = new Set<string>(services.map((entry) => entry.id));
+      const declared = new Set<string>([...living, ...features.flatMap((feature) => feature.services)]);
+      const own = registryFindings({ docsDir, read: await registry(), declared, mapBound: mapServices(land, living) });
+      if (scope === null || !touched(scope, repoPath(docsDir, reposPath(docsDir)))) return own;
+      const graded = new Set<string>(scope.services.map((entry) => entry.id));
+      for (const id of living) {
+        if (graded.has(id) || id === bound) continue;
+        const owed = unregisteredFinding(await registry(), id);
+        if (owed !== null) own.push(owed);
+      }
+      return own;
     },
     async service(report) {
       if (report.kind !== "service" || report.id === bound) return report;
+      // A name no directory answers to is owed no entry: told to register it,
+      // the reader would write the misspelling down a second time.
+      if (report.findings.some((finding) => finding.code === "service.unknown")) return report;
       const owed = unregisteredFinding(await registry(), report.id);
       if (owed !== null) report.findings.push(owed);
       return report;

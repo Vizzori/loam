@@ -238,18 +238,18 @@ loam `0.2.0-alpha.22` · fleet `examples/docs` · service `payment-service` · b
 | an adopt session before it reads code | the `loam-adopt` page + the full brief | 84,903 | ~21,226 |
 | one code, median of 392 | `loam explain <code> --json` | 632 | ~158 |
 | one code, smallest / largest | `loam explain <code> --json` | 272 / 4,182 | ~68 / ~1,046 |
-| the whole code vocabulary | `loam explain --codes --json` | 290,478 | ~72,620 |
+| the whole code vocabulary | `loam explain --codes --json` | 291,042 | ~72,761 |
 
 | page | invocation | bytes | ~tokens | with `--no-fix-tables` | with `--fix-tables` |
 |---|---|---|---|---|---|
 | `loam-adopt` | `loam instructions loam-adopt payment-service` | 20,575 | ~5,144 | same bytes | same bytes |
 | `loam-feature` | `loam instructions loam-feature FEAT-101 "Split payments"` | 16,900 | ~4,225 | same bytes | same bytes |
 | `loam-implement` | `loam instructions loam-implement FEAT-101 payment-service` | 14,116 | ~3,529 | same bytes | same bytes |
-| `loam-check` | `loam instructions loam-check FEAT-101` | 4,926 | ~1,232 | same bytes | 160,048 (~40,012) |
+| `loam-check` | `loam instructions loam-check FEAT-101` | 4,926 | ~1,232 | same bytes | 160,612 (~40,153) |
 | `loam-verify` | `loam instructions loam-verify FEAT-101` | 14,937 | ~3,734 | 10,433 (~2,608) | same bytes |
 | `loam-ship` | `loam instructions loam-ship FEAT-101` | 10,290 | ~2,573 | same bytes | same bytes |
 | `loam-report` | `loam instructions loam-report` | 7,870 | ~1,968 | same bytes | same bytes |
-| `loam-codes` | `loam instructions loam-codes` | 77,365 | ~19,341 | same bytes | same bytes |
+| `loam-codes` | `loam instructions loam-codes` | 77,625 | ~19,406 | same bytes | same bytes |
 | `loam-spine` | `loam instructions loam-spine` | 20,528 | ~5,132 | same bytes | same bytes |
 | `loam-authoring` | `loam instructions loam-authoring` | 20,084 | ~5,021 | same bytes | same bytes |
 | `loam-done-check` | `loam instructions loam-done-check` | 12,882 | ~3,221 | same bytes | same bytes |

@@ -290,6 +290,33 @@ change built as four disjoint workstreams and gated as one; the three before the
 brief, the intra-service use case, and the styling paragraph under the generated views — landed
 together in `0eaa101` the same way.
 
+#### The repository registry — `architecture/repos.yaml`, phase one
+
+**Added on 2026-12-02.** **The evidence.** The binding ran one way: every service
+repository's `loam.json` names the docs repo, and the docs repo could not say where any code lives. So
+everything that reads code ran from inside that code's own checkout, and a person or an agent
+standing in the docs repo had no committed answer to "where is this service's code".
+
+**What landed.** One file, one entry per service (`remote`, `path`, an optional `subdir`), written by
+`loam repo add` and read by `loam repo list`. The file is the switch: absent, nothing is graded;
+present, every service owes an entry (`repo.unregistered`), `--base` runs included. loam never
+clones. A remote that carries a credential is refused and never printed. The commands that read code
+(`vouch`, `gherkin`, `verify`, `sources`) do not consult the registry; that is the next phase, and
+so are per-service `gherkinDir` and `contracts` in an entry, left out until a command reads them.
+
+**Left open, on purpose.** Each waits for a fleet to meet it:
+
+- **Two services with the same `path`** and no `subdir` between them are not reported. It is what one
+  repository holding several services looks like before anybody states the `subdir`s.
+- **An SSH host alias reads as `remote-mismatch`.** A clone of `git@work:team/app.git`, where `work`
+  is a `Host` in the person's `~/.ssh/config`, is compared by the alias, because the identity is host
+  plus path and loam does not read that file.
+- **`../x` from a git worktree of the docs repo** resolves beside the worktree rather than beside the
+  main checkout, so every registered clone reads as `missing` there.
+- **`GIT_DIR` set in the environment**, as git sets it for a hook, makes the probe's questions answer
+  for that repository whatever directory they are asked in, so `repo list` and `doctor` run from a
+  hook can misreport a checkout.
+
 #### A dormant flow — `#dormant` on a use case, with a `Dormant:` line saying why
 
 **Decided by the maintainer on 2026-12-19.** **The evidence.** A team that keeps one LikeC4 flow

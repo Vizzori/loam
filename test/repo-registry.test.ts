@@ -15,7 +15,8 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { coherentFixture, makeProject, runLoam, type Project } from "./helpers/harness.js";
-import { cloneDirName, remoteIdentity, sameRemote } from "../src/core/checkout/remote.js";
+import { checkoutDir, codeRoot, placementOf, reposPath } from "../src/core/checkout/registry.js";
+import { cloneCommand, cloneDirName, remoteIdentity, remoteProblem, sameRemote } from "../src/core/checkout/remote.js";
 
 const REMOTE = "git@git.example.test:fleet/payment-service.git";
 
@@ -80,6 +81,52 @@ describe("remote identity", () => {
     expect(cloneDirName("/srv/git/legacy-monolith.git")).toBe("legacy-monolith");
     expect(cloneDirName("C:\\repos\\orders")).toBe("orders");
     expect(cloneDirName("host:")).toBeNull();
+  });
+
+  it("refuses a remote that carries a credential, an option or shell syntax, and never repeats it", () => {
+    const refused = [
+      "https://oauth2:SECRET@git.example.test/fleet/app.git",
+      "https://SECRET@git.example.test/fleet/app.git",
+      "HTTP://user:SECRET@git.example.test/fleet/app.git",
+      "--upload-pack=SECRET",
+      "git@git.example.test:fleet/SECRET app.git",
+      "git@git.example.test:fleet/SECRET\u0007.git",
+      "git@git.example.test:fleet/$(SECRET).git",
+      'git@git.example.test:fleet/"SECRET".git',
+    ];
+    for (const remote of refused) {
+      expect(remoteProblem(remote), remote).not.toBeNull();
+      expect(remoteProblem(remote), remote).not.toContain("SECRET");
+    }
+    const accepted = [
+      REMOTE,
+      "ssh://git@git.example.test:2222/fleet/app.git",
+      "https://git.example.test/@scope/app.git",
+      "C:\\repos\\orders",
+      "//server/repos$/orders.git",
+      "/srv/git/legacy-monolith.git",
+    ];
+    for (const remote of accepted) expect(remoteProblem(remote), remote).toBeNull();
+  });
+
+  it("the clone to make is quoted, and no remote can be read as an option", () => {
+    expect(cloneCommand(REMOTE, "/work/my fleet/app")).toBe(`git clone -- "${REMOTE}" "/work/my fleet/app"`);
+  });
+});
+
+describe("a registered path reads the same on every system", () => {
+  it("either separator steps out of the docs repo, and a drive path is absolute even on Linux", async () => {
+    const p = await hub();
+    try {
+      expect(placementOf(p.docsDir, "..\\orders")).toBe("ok");
+      expect(checkoutDir(p.docsDir, { path: "..\\orders" })).toBe(sibling(p, "orders"));
+      expect(codeRoot(p.docsDir, { path: "..\\orders", subdir: "svc\\billing" })).toBe(join(sibling(p, "orders"), "svc", "billing"));
+      expect(placementOf(p.docsDir, "services\\orders")).toBe("inside");
+      expect(placementOf(p.docsDir, join(p.docsDir, "orders"))).toBe("inside");
+      expect(placementOf(p.docsDir, "C:\\clones\\orders")).toBe("absolute");
+    } finally {
+      await p.destroy();
+    }
   });
 });
 
@@ -151,6 +198,11 @@ describe("loam repo add", () => {
         [["repo", "add", "payment-service", "--remote", REMOTE, "--path", "."], "invalid-option"],
         [["repo", "add", "payment-service", "--remote", REMOTE, "--path", sibling(p, "payment-service")], "invalid-option"],
         [["repo", "add", "payment-service", "--remote", REMOTE, "--subdir", "../escape"], "invalid-option"],
+        [["repo", "add", "payment-service", "--remote", REMOTE, "--subdir", "C:\\escape"], "invalid-option"],
+        [["repo", "add", "payment-service", "--remote", REMOTE, "--path", "C:\\clones\\payment"], "invalid-option"],
+        [["repo", "add", "payment-service", "--remote", REMOTE, "--path", "code\\payment"], "invalid-option"],
+        [["repo", "add", "payment-service", "--remote", REMOTE, "--path", "../$(touch pwned)"], "invalid-option"],
+        [["repo", "add", "payment-service", "--remote", "--upload-pack=touch pwned"], "invalid-option"],
         [["repo", "list", "--remote", REMOTE], "invalid-option"],
         [["repo", "list", "payment-service"], "invalid-option"],
         [["repo", "remove", "payment-service"], "invalid-option"],
@@ -181,6 +233,120 @@ describe("loam repo add", () => {
         expect(JSON.parse(res.stdout).error.code, args.join(" ")).toBe("config-invalid");
       }
       expect(await p.read("architecture/repos.yaml")).toBe("payment-service: [unclosed\n");
+    } finally {
+      await p.destroy();
+    }
+  });
+});
+
+describe("what repo add writes", () => {
+  it("a path typed with Windows' separator is written with the one every system reads", async () => {
+    const p = await hub();
+    try {
+      const res = await runLoam(p.docsDir, "repo", "add", "orders", "--remote", REMOTE, "--path", "..\\orders", "--subdir", "svc\\billing", "--json");
+      expect(res.code, res.stdout).toBe(0);
+      expect(JSON.parse(res.stdout)).toMatchObject({ repo: { path: "../orders", subdir: "svc/billing", checkout: { dir: sibling(p, "orders") } } });
+      expect(await p.read("architecture/repos.yaml")).toContain("  path: ../orders\n  subdir: svc/billing\n");
+    } finally {
+      await p.destroy();
+    }
+  });
+
+  it("keeps the file's line endings, its byte-order mark and a scalar longer than a line", async () => {
+    const p = await hub();
+    const note = "word ".repeat(40).trim();
+    const before = `\uFEFF# ours\r\ncheckout-web:\r\n  remote: 'git@git.example.test:fleet/web.git'\r\n  path: ../web\r\n  note: ${note}\r\n`;
+    try {
+      await p.write("architecture/repos.yaml", before);
+      const res = await runLoam(p.docsDir, "repo", "add", "payment-service", "--remote", REMOTE, "--json");
+      expect(res.code, res.stdout).toBe(0);
+      expect(await p.read("architecture/repos.yaml")).toBe(`${before}payment-service:\r\n  remote: ${REMOTE}\r\n  path: ../payment-service\r\n`);
+    } finally {
+      await p.destroy();
+    }
+  });
+
+  it("refuses a registry that is not UTF-8 rather than write its bytes back changed", async () => {
+    const p = await hub();
+    const file = reposPath(p.docsDir);
+    const latin1 = Buffer.from("# r\u00e9seau\ncheckout-web:\n  remote: git@git.example.test:fleet/web.git\n  path: ../web\n", "latin1");
+    try {
+      await writeFile(file, latin1);
+      const res = await runLoam(p.docsDir, "repo", "add", "payment-service", "--remote", REMOTE, "--json");
+      expect(JSON.parse(res.stdout).error.code).toBe("config-invalid");
+      expect((await readFile(file)).equals(latin1)).toBe(true);
+      const graded = await runLoam(p.docsDir, "validate", "--all", "--json");
+      expect(repoCodes(graded.stdout).map((f) => f.code)).toEqual(["repo.registry-invalid"]);
+    } finally {
+      await p.destroy();
+    }
+  });
+
+  it("does not call a service a feature in flight introduces a misspelling", async () => {
+    const p = await hub();
+    try {
+      await p.write("features/FEAT-9-v2/specs/payment-servic/spec.md", "# payment-servic\n");
+      const introduced = await runLoam(p.docsDir, "repo", "add", "payment-servic", "--remote", REMOTE, "--json");
+      expect(JSON.parse(introduced.stdout).warnings).toEqual([]);
+      const typo = await runLoam(p.docsDir, "repo", "add", "payment-servce", "--remote", REMOTE, "--json");
+      expect(JSON.parse(typo.stdout).warnings).toHaveLength(1);
+    } finally {
+      await p.destroy();
+    }
+  });
+});
+
+describe("a credential in a remote reaches no output", () => {
+  const TOKEN = "glpat-SECRET";
+  const LEAKY = `https://oauth2:${TOKEN}@git.example.test/fleet/payment-service.git`;
+
+  /** Run each command both ways and hold every stream of every run to the token's absence. */
+  async function silent(p: Project, ...commands: string[][]): Promise<void> {
+    for (const args of commands) {
+      for (const run of [args, [...args, "--json"]]) {
+        const res = await runLoam(p.docsDir, ...run);
+        expect(res.stdout + res.stderr, run.join(" ")).not.toContain(TOKEN);
+      }
+    }
+  }
+
+  it("repo add refuses it without repeating it, and writes nothing", async () => {
+    const p = await hub();
+    try {
+      for (const remote of [LEAKY, `https://${TOKEN}@git.example.test/fleet/app.git`, `https://oauth2:${TOKEN}@git.example.test`]) {
+        const res = await runLoam(p.docsDir, "repo", "add", "payment-service", "--remote", remote, "--json");
+        expect(JSON.parse(res.stdout).error.code).toBe("invalid-option");
+        await silent(p, ["repo", "add", "payment-service", "--remote", remote]);
+      }
+      expect(p.exists("architecture/repos.yaml")).toBe(false);
+    } finally {
+      await p.destroy();
+    }
+  });
+
+  it("a hand-written one is repo.entry-invalid, and neither it nor a parse error quotes the URL", async () => {
+    const p = await hub();
+    try {
+      await p.write("architecture/repos.yaml", `payment-service:\n  remote: ${LEAKY}\n  path: ../payment-service\n`);
+      const res = await runLoam(p.docsDir, "validate", "--all", "--json");
+      expect(repoCodes(res.stdout).map((f) => [f.code, f.subject])).toEqual([["repo.entry-invalid", "payment-service"]]);
+      await silent(p, ["validate", "--all"], ["repo", "list"], ["doctor"]);
+      // The parser quotes a malformed block-scalar header back.
+      await p.write("architecture/repos.yaml", `payment-service: |${LEAKY}\n`);
+      await silent(p, ["validate", "--all"], ["repo", "list"], ["doctor"]);
+    } finally {
+      await p.destroy();
+    }
+  });
+
+  it("one in a clone's own config is dropped before repo list or doctor names the clone", async () => {
+    const p = await hub();
+    try {
+      await p.write("architecture/repos.yaml", "payment-service:\n  remote: git@git.example.test:fleet/other.git\n  path: ../payment-service\n");
+      await fakeClone(sibling(p, "payment-service"), LEAKY);
+      await silent(p, ["repo", "list"], ["doctor"]);
+      const list = JSON.parse((await runLoam(p.docsDir, "repo", "list", "--json")).stdout) as { repos: { checkout: unknown }[] };
+      expect(list.repos[0]?.checkout).toMatchObject({ state: "remote-mismatch", remotes: ["https://git.example.test/fleet/payment-service.git"] });
     } finally {
       await p.destroy();
     }
@@ -225,7 +391,7 @@ describe("loam repo list", () => {
       expect(out.unregistered).toEqual([]);
 
       const human = await runLoam(p.docsDir, "repo", "list");
-      expect(human.stdout).toContain(`git clone git@git.example.test:fleet/billing.git ${sibling(p, "billing")}`);
+      expect(human.stdout).toContain(`git clone -- "git@git.example.test:fleet/billing.git" "${sibling(p, "billing")}"`);
     } finally {
       await p.destroy();
     }
@@ -245,6 +411,18 @@ describe("validate grades the registry once it exists", () => {
 
       const one = await runLoam(p.docsDir, "validate", "--service", "orders", "--json");
       expect(repoCodes(one.stdout).map((f) => f.code)).toEqual(["repo.unregistered"]);
+    } finally {
+      await p.destroy();
+    }
+  });
+
+  it("a name no directory answers to is service.unknown and nothing more — never told to register the typo", async () => {
+    const p = await hub();
+    try {
+      await runLoam(p.docsDir, "repo", "add", "payment-service", "--remote", REMOTE);
+      const res = await runLoam(p.docsDir, "validate", "--service", "ghost", "--json");
+      expect(findings(res.stdout).map((f) => f.code)).toContain("service.unknown");
+      expect(repoCodes(res.stdout)).toEqual([]);
     } finally {
       await p.destroy();
     }
@@ -317,6 +495,80 @@ describe("validate grades the registry once it exists", () => {
     }
   });
 
+  it("aliases that do not resolve or explode are an unreadable registry, never an internal error", async () => {
+    const p = await hub();
+    const ten = (name: string): string => `[${Array.from({ length: 11 }, () => name).join(", ")}]`;
+    const bomb = `a: &a ${ten("x")}\nb: &b ${ten("*a")}\nc: &c ${ten("*b")}\nd: ${ten("*c")}\n`;
+    try {
+      for (const text of ["orders: *nope\n", bomb]) {
+        await p.write("architecture/repos.yaml", text);
+        const list = await runLoam(p.docsDir, "repo", "list", "--json");
+        expect(JSON.parse(list.stdout).error.code).toBe("config-invalid");
+        const graded = await runLoam(p.docsDir, "validate", "--all", "--json");
+        expect(repoCodes(graded.stdout).map((f) => f.code)).toEqual(["repo.registry-invalid"]);
+        const doctor = JSON.parse((await runLoam(p.docsDir, "doctor", "--json")).stdout) as { findings: { code: string }[] };
+        expect(doctor.findings.map((f) => f.code)).toContain("doctor.registry-invalid");
+      }
+    } finally {
+      await p.destroy();
+    }
+  });
+
+  it("a service a feature in flight introduces is declared, so its entry is no typo", async () => {
+    const p = await hub();
+    try {
+      await p.write("features/FEAT-9-ledger/specs/ledger/spec.md", "# ledger\n");
+      const entry = (id: string): string => `${id}:\n  remote: git@git.example.test:fleet/${id}.git\n  path: ../${id}\n`;
+      await p.write("architecture/repos.yaml", ["payment-service", "ledger", "lodger"].map(entry).join(""));
+      const res = await runLoam(p.docsDir, "validate", "--all", "--json");
+      expect(repoCodes(res.stdout).map((f) => [f.code, f.subject])).toEqual([["repo.undeclared", "lodger"]]);
+    } finally {
+      await p.destroy();
+    }
+  });
+
+  it("a key no reader reads yet is tolerated like any other, whatever it holds", async () => {
+    const p = await hub();
+    try {
+      await p.write("architecture/repos.yaml", `payment-service:\n  remote: ${REMOTE}\n  path: ../payment-service\n  gherkinDir: 42\n  contracts: none\n`);
+      expect(repoCodes((await runLoam(p.docsDir, "validate", "--all", "--json")).stdout)).toEqual([]);
+    } finally {
+      await p.destroy();
+    }
+  });
+
+  it("--base owes every service an entry on a branch that creates the registry or deletes from it", async () => {
+    const p = await hub();
+    const owed = async (): Promise<unknown[]> => {
+      const res = await runLoam(p.docsDir, "validate", "--all", "--base", "main", "--json");
+      const { targets } = JSON.parse(res.stdout) as { targets: { kind: string; findings: Finding[] }[] };
+      expect(res.code, res.stdout).toBe(1);
+      return targets.flatMap((t) => t.findings.filter((f) => f.code === "repo.unregistered").map((f) => [t.kind, f.subject]));
+    };
+    const commit = (message: string): void => {
+      git(p.docsDir, "add", "-A");
+      git(p.docsDir, "-c", "user.email=base@test.invalid", "-c", "user.name=Base Test", "commit", "-q", "-m", message);
+    };
+    try {
+      await p.write("services/orders/spec.md", "# orders\n");
+      git(p.docsDir, "init", "-q", "-b", "main");
+      commit("base");
+      await runLoam(p.docsDir, "repo", "add", "payment-service", "--remote", REMOTE);
+      expect(await owed()).toEqual([["landscape", "orders"]]);
+
+      await runLoam(p.docsDir, "repo", "add", "orders", "--remote", "git@git.example.test:fleet/orders.git");
+      commit("every service registered");
+      await p.write("architecture/repos.yaml", "orders:\n  remote: git@git.example.test:fleet/orders.git\n  path: ../orders\n");
+      expect(await owed()).toEqual([["landscape", "payment-service"]]);
+
+      // In scope on its own account too: its target says it, and the landscape does not repeat it.
+      await p.write("services/payment-service/adrs/0001-note.md", "# note\n");
+      expect(await owed()).toEqual([["service", "payment-service"]]);
+    } finally {
+      await p.destroy();
+    }
+  });
+
   it("--base grades the file's findings when the branch edits it, and a new service's entry when it adds one", async () => {
     const p = await hub();
     try {
@@ -350,10 +602,11 @@ describe("doctor reads the registry", () => {
       );
       await fakeClone(sibling(p, "payment-service"), "git@git.example.test:fleet/somebody-else.git");
       const res = await runLoam(p.docsDir, "doctor", "--json");
-      const out = JSON.parse(res.stdout) as { findings: { code: string; message: string }[] };
+      const out = JSON.parse(res.stdout) as { findings: { code: string; message: string; fix: string }[] };
       const mine = out.findings.filter((f) => f.code.includes("checkout") || f.code.includes("registry"));
       expect(mine.map((f) => f.code)).toEqual(["doctor.checkout-mismatch"]);
       expect(mine[0]?.message).toContain("payment-service");
+      expect(mine[0]?.fix).toContain(`git clone -- "${REMOTE}" "${sibling(p, "payment-service")}"`);
 
       await writeFile(join(p.docsDir, "architecture/repos.yaml"), "- not a mapping\n", "utf8");
       const broken = JSON.parse((await runLoam(p.docsDir, "doctor", "--json")).stdout) as { findings: { code: string }[] };

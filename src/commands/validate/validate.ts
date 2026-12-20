@@ -144,7 +144,7 @@ export function registerValidate(program: Command): void {
         config.service === service ? (config.root ?? process.cwd()) : undefined;
       // What loam itself wrote into that repository, which no `sources` list owes a reading of.
       const loamOwned = loamOwnedFiles(config);
-      // architecture/repos.yaml: its own findings ride the landscape, `repo.unregistered` each service.
+      // architecture/repos.yaml: which target carries which `repo.*` finding is fleet/registry.ts's to say.
       const registry = registryGrades(docsDir, config.service);
 
       /**
@@ -243,7 +243,7 @@ export function registerValidate(program: Command): void {
             // read as prose and produces no join to fail.
             const behind = binaryBehindFinding(agentsText, LOAM_VERSION);
             if (behind !== null) landscape.findings.push(behind);
-            landscape.findings.push(...(await registry.fleet(land, enumerated)));
+            landscape.findings.push(...(await registry.fleet({ land, services: enumerated, features: active, scope })));
             if (scope !== null) {
               landscape.findings = await scopedLandscapeFindings(landscape.findings, {
                 docsDir, scope, land, services: enumerated, fleet,

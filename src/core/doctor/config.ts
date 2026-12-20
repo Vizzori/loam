@@ -21,6 +21,7 @@ import type { DocsDir } from "../kernel/ids/dirs.js";
 import { conflictMarkerLines } from "../conflict-markers.js";
 import { probeCheckout } from "../checkout/probe.js";
 import { checkoutDir, readRegistry, REPOS_FILE } from "../checkout/registry.js";
+import { cloneCommand } from "../checkout/remote.js";
 import { inOrder } from "../kernel/concurrency.js";
 import { type DoctorFinding, type DoctorReport } from "./report.js";
 
@@ -108,7 +109,7 @@ export async function inspectRegistry(docsDir: DocsDir, findings: DoctorFinding[
       severity: "warning",
       code: "doctor.checkout-mismatch",
       message: `${REPOS_FILE} places '${entry.service}' at ${entry.path}, and ${what} — commands that read its code would read the wrong tree.`,
-      fix: `Move what is at ${dir} aside and \`git clone ${entry.remote} ${dir}\`, or correct the \`path\` of '${entry.service}' in ${REPOS_FILE}.`,
+      fix: `Move what is at ${dir} aside and \`${cloneCommand(entry.remote, dir)}\`, or correct the \`path\` of '${entry.service}' in ${REPOS_FILE}.`,
     });
   }
 }

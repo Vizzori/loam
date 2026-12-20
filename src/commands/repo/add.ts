@@ -12,10 +12,10 @@
  * person who ran one `repo add` did not obviously ask for that.
  */
 import { readFile } from "node:fs/promises";
-import { isAbsolute } from "node:path";
 import { closeIds } from "../../core/c4/arch.js";
-import { cloneDirName } from "../../core/checkout/remote.js";
+import { cloneDirName, remoteProblem } from "../../core/checkout/remote.js";
 import {
+  isAbsoluteAnywhere,
   parseEntry,
   parseRegistry,
   placementOf,
@@ -28,7 +28,7 @@ import {
 import { emitJson, fail } from "../../core/envelope/json.js";
 import type { DocsDir } from "../../core/kernel/ids/dirs.js";
 import { parseServiceId } from "../../core/kernel/ids/service.js";
-import { listServices } from "../../core/repo/repo.js";
+import { listFeatures, listServices } from "../../core/repo/repo.js";
 import { stageWrites } from "../../core/staging/commit.js";
 import { LOCK_WAIT_MS } from "../../core/staging/lock.js";
 import { openCommitWindow } from "../../core/staging/recovery/recover.js";
@@ -48,6 +48,15 @@ type Refusal = {
   message: string;
 };
 
+/**
+ * A path flag as the registry spells one. The file is read on every machine of
+ * the fleet, so a path typed with Windows' separator is written with the one
+ * every system reads.
+ */
+function portable(path: string): string {
+  return path.replace(/\\/g, "/");
+}
+
 /** The entry the flags describe, vetted by the same rules a hand-written one is, or why not. */
 function plannedEntry(docsDir: DocsDir, service: string | undefined, flags: AddRequest["flags"]): { ok: true; entry: RepoEntry } | Refusal {
   const usage = "`loam repo add <service> --remote <git-url> [--path <dir>] [--subdir <dir>]`";
@@ -56,10 +65,14 @@ function plannedEntry(docsDir: DocsDir, service: string | undefined, flags: AddR
   if (!id.ok) return { ok: false, code: "invalid-option", message: id.problem };
   const remote = flags.remote?.trim() ?? "";
   if (remote === "") return { ok: false, code: "invalid-option", message: `\`repo add\` needs --remote, the git URL ${service}'s code is cloned from: ${usage}.` };
+  // Ahead of every message below that would quote the remote: the refusal that
+  // matters most is the one for a token in the URL.
+  const unfit = remoteProblem(remote);
+  if (unfit !== null) return { ok: false, code: "invalid-option", message: `--remote ${unfit}.` };
   const dirName = cloneDirName(remote);
-  const path = flags.path ?? (dirName === null ? null : `../${dirName}`);
+  const path = flags.path === undefined ? (dirName === null ? null : `../${dirName}`) : portable(flags.path);
   if (path === null) return { ok: false, code: "invalid-option", message: `Cannot tell a directory name from --remote '${remote}' — pass --path.` };
-  if (isAbsolute(path)) {
+  if (isAbsoluteAnywhere(path)) {
     return { ok: false, code: "invalid-option", message: `--path must be relative to the docs repo (e.g. ../${dirName ?? service}): ${REPOS_FILE} is committed, and an absolute path resolves on one machine.` };
   }
   if (placementOf(docsDir, path) === "inside") {
@@ -69,7 +82,7 @@ function plannedEntry(docsDir: DocsDir, service: string | undefined, flags: AddR
       message: `--path ${path} lands inside the docs repo. Clones belong beside it (e.g. ../${dirName ?? service}): one inside is either committed into the docs repo or ignored by it, and an ignored one is invisible to every agent's code search.`,
     };
   }
-  const parsed = parseEntry(id.id, { remote, path, ...(flags.subdir === undefined ? {} : { subdir: flags.subdir }) });
+  const parsed = parseEntry(id.id, { remote, path, ...(flags.subdir === undefined ? {} : { subdir: portable(flags.subdir) }) });
   if ("problem" in parsed) return { ok: false, code: "invalid-option", message: parsed.problem };
   return { ok: true, entry: parsed };
 }
@@ -82,9 +95,9 @@ function plannedEntry(docsDir: DocsDir, service: string | undefined, flags: AddR
  */
 async function writeEntry(docsDir: DocsDir, entry: RepoEntry): Promise<{ ok: true; created: boolean } | Refusal> {
   const file = reposPath(docsDir);
-  let current: string | null = null;
+  let current: Buffer | null = null;
   try {
-    current = await readFile(file, "utf8");
+    current = await readFile(file);
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     // Absent is the first `repo add`; anything else is a file that is there
@@ -104,12 +117,13 @@ async function writeEntry(docsDir: DocsDir, entry: RepoEntry): Promise<{ ok: tru
   }
   // `exclusive` on a create: a registry somebody made out of band since the
   // read above is theirs, and the transaction refuses rather than replace it.
-  const staged = await stageWrites([{ path: file, content: registryWith(current, entry), exclusive: current === null }]);
+  const staged = await stageWrites([{ path: file, content: registryWith(current?.toString("utf8") ?? null, entry), exclusive: current === null }]);
   // The rerun is the whole registration, so recovering re-runs the same one;
   // spelled here, on a `rerun:` line, where test/staging-txn.test.ts parses it.
-  const subdir = entry.subdir === undefined ? "" : ` --subdir ${entry.subdir}`;
+  // Quoted, because a path may hold a space and `doctor` prints this to be run.
+  const subdir = entry.subdir === undefined ? "" : ` --subdir "${entry.subdir}"`;
   const committed = await commitStaged(
-    { root: docsDir, command: "repo", rerun: `loam repo add ${entry.service} --remote ${entry.remote} --path ${entry.path}${subdir}`, target: REPOS_FILE },
+    { root: docsDir, command: "repo", rerun: `loam repo add ${entry.service} --remote "${entry.remote}" --path "${entry.path}"${subdir}`, target: REPOS_FILE },
     staged,
     "registered",
   );
@@ -123,6 +137,9 @@ async function typoWarnings(docsDir: DocsDir, service: string): Promise<string[]
   if (known.some((id) => id === service)) return [];
   const close = closeIds(service, known);
   if (close.length === 0) return [];
+  // A service a feature in flight introduces has no directory yet and is no
+  // misspelling, however close its name is; `repo.undeclared` reads it the same way.
+  if ((await listFeatures(docsDir)).some((feature) => feature.services.some((id) => id === service))) return [];
   return [
     `There is no services/${service}/, but the docs repo has ${close.join(", ")}. If '${service}' is a misspelling, ` +
       `remove its entry from ${REPOS_FILE} and register the right id; \`loam validate --all\` reports it as \`repo.undeclared\` until then.`,

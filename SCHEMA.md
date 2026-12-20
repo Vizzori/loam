@@ -1197,15 +1197,19 @@ billing:
   remote: git@git.example.com:fleet/legacy-monolith.git
   path: ../legacy-monolith
   subdir: billing                     # one repository, several services
-  gherkinDir: src/test/resources/features
-  contracts: { openapi: build/openapi.yaml }
 ```
 
 - **One entry per service id**, keyed by the id. `remote` and `path` are required and never
   defaulted when the file is read; `loam repo add` writes the default `path`, `../<repository
-  name>`. `subdir`, `gherkinDir` and `contracts` are optional, and the last two mean what the
-  same `loam.json` fields mean, relative to the service's code root (the clone, or its `subdir`).
-  Unknown keys are tolerated.
+  name>`. `subdir` is optional, and the service's code root is the clone, or its `subdir`.
+  Unknown keys are tolerated. Either path separator is read on every system; `add` writes `/`.
+- **A `remote` carries no credential.** The file is committed and loam prints it, so a user name or
+  a token before the host of an http(s) URL (`https://oauth2:<token>@host/…`) is
+  `repo.entry-invalid`, and the message never repeats the value. So is a remote that starts with
+  `-` (git would read an option), or holds white space, a control character, a double quote, a
+  backtick or `$(`; a `path` may hold a space and none of the other four. The same credentials in
+  a clone's own git config are no fault: `loam repo list` and `loam doctor` drop them before they
+  name the clone.
 - **Checkouts are siblings of the docs repo.** A `path` inside the docs repo is an error
   (`repo.path-inside`): a clone there is committed into the docs repo or ignored by it, and an
   ignored directory is invisible to ripgrep — and so to every agent's code search. A path above
@@ -1221,14 +1225,16 @@ billing:
   target (never on the target of the service a service repo is bound to: its CI could not fix it).
   The file's own faults ride the fleet target: `repo.registry-invalid`, `repo.entry-invalid`,
   `repo.path-inside`, `repo.path-absolute`, and `repo.undeclared` for an entry naming a service
-  that neither `services/` nor the fleet map declares. None of these reads the local clones, so a
+  that neither `services/`, a feature in flight nor the fleet map declares. None of these reads the local clones, so a
   CI job that checks out only the docs repo grades exactly what a laptop does. `loam doctor` is
   where the local state is graded: `doctor.registry-invalid`, and `doctor.checkout-mismatch` for a
   path holding something other than a clone of the remote. A path holding nothing is silent — in a
   large fleet each person clones the few services they work on.
 - It lives under `architecture/` rather than at the root so that `validate --all --base` grades it
-  exactly when a branch edits it, as it grades the vocabularies beside it. A branch that only
-  deletes an entry is the one case `--base` does not see; the unscoped run does.
+  exactly when a branch edits it, as it grades the vocabularies beside it. Such a branch also owes
+  `repo.unregistered` for every service, in scope or not: creating the file switches the rule on for
+  all of them, and deleting an entry leaves its service without one. Those of a service the run
+  grades no target for ride the fleet target.
 
 ## Conventions
 

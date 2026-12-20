@@ -535,7 +535,7 @@ describe("every writer's stored rerun is a command loam has", () => {
       "loam rebase --living",
       // `repo add` stores the whole registration — service, remote, the path it
       // resolved (the default is computed, so the rerun spells it) and any subdir.
-      "loam repo add ${entry.service} --remote ${entry.remote} --path ${entry.path}${subdir}",
+      'loam repo add ${entry.service} --remote "${entry.remote}" --path "${entry.path}"${subdir}',
       // Seed stores the `--from` it was given, not the bare verb: the fleet
       // file is the run's whole input and may live anywhere, so a rerun that
       // dropped the flag would re-run a DIFFERENT command against whatever

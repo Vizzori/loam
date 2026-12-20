@@ -9,6 +9,7 @@
 import type { DocsDir } from "../../core/kernel/ids/dirs.js";
 import { probeCheckout, type CheckoutState } from "../../core/checkout/probe.js";
 import { checkoutDir, codeRoot, type RepoEntry } from "../../core/checkout/registry.js";
+import { cloneCommand } from "../../core/checkout/remote.js";
 import { NOT_CHECKED_MARK, SEVERITY_MARK } from "../../core/vocabulary/report.js";
 
 export interface RepoRow {
@@ -53,7 +54,7 @@ export function rowLine(row: RepoRow, width: number): string {
     case "present":
       return `  ${SEVERITY_MARK.ok} ${head}`;
     case "missing":
-      return `  ${NOT_CHECKED_MARK} ${head} — not cloned here: git clone ${row.remote} ${row.checkout.dir}`;
+      return `  ${NOT_CHECKED_MARK} ${head} — not cloned here: ${cloneCommand(row.remote, row.checkout.dir)}`;
     case "not-checkout":
       return `  ${SEVERITY_MARK.warn} ${head} — ${row.checkout.detail}`;
     case "remote-mismatch": {
