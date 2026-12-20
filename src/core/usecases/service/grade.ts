@@ -56,6 +56,7 @@ import { CAP_TAG_PREFIX, REQ_TAG_PREFIX } from "../../capabilities/usecase-join.
 import { OBLIGATION_TAG_PREFIX } from "../../obligations/obligations.js";
 import { stepFindings, type StepGrading } from "../grade/steps.js";
 import { serviceTagFindings, type ServiceTagScope } from "./tags.js";
+import { dormantFindings } from "../dormant/dormant.js";
 
 /** What the service's use-case grades run over. */
 export interface ServiceUseCaseScope extends ServiceTagScope {
@@ -253,6 +254,7 @@ export function serviceUseCaseFindings(scope: ServiceUseCaseScope): Finding[] {
   for (const view of views) {
     const forView: Finding[] = [...serviceTagFindings(view, scope, place(view))];
     for (const step of view.steps) forView.push(...stepFindings({ view, step }, grading));
+    forView.push(...dormantFindings(view, place(view)));
     findings.push(...atView(scope, view, forView));
   }
   return findings;

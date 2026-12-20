@@ -60,6 +60,9 @@ const AS_ISSUE: Readonly<Record<string, IssueCode>> = {
   // The service grader's placement refusal for an `#obl-` tag; the fleet
   // grader never writes it (`../service/tags.ts`).
   "usecase.obligation-misplaced": "usecase.obligation-misplaced",
+  // Written by both graders on a `#dormant` flow with no reason
+  // (`../dormant/dormant.ts`); a warning, so it never gates the archive.
+  "usecase.dormant-unexplained": "usecase.dormant-unexplained",
 };
 
 /**
