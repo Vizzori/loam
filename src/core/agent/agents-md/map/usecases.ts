@@ -202,10 +202,13 @@ export const USECASE_VIEWS = `- Business use cases are \`dynamic view\`s, and \`
   production and never checks the claim, and nothing in the code says a flow is
   unused. A dormant flow is graded exactly like a live one, hop by hop and tag
   by tag. A tagged flow with no such line is \`usecase.dormant-unexplained\` (warn,
-  never gates), at every scope that grades flows. Every brief that lists a flow
-  carries \`dormant\` (\`{reason}\`, \`reason\` null when no line says why) on it
-  — \`loam context\`'s \`useCaseSteps\`, \`loam delta\`'s \`flows\`, \`featureFlows\`,
-  a hop's \`inside.flows\` and \`redraw\`, \`loam status <FEAT>\`'s \`useCases\` —
-  and \`loam context\` prints it beside the flow, so read it before porting,
-  extending or redrawing the flow: a dormant one may be one to retire.
+  never gates), at every scope that grades flows. The reason is that one line;
+  text on the next line is not read. A dormant flow still keeps the promise its
+  tags claim and still counts in its suite (\`loam list suites\` does not mark it).
+  \`dormant\` (\`{reason}\`, \`reason\` null when no line says why) is on it in
+  \`loam context\`'s \`useCaseSteps\` and \`capabilities[].useCases\`, \`loam
+  delta\`'s \`flows\`, \`featureFlows\`, a hop's \`inside.flows\` and \`redraw\`, and
+  \`loam status <FEAT>\`'s \`useCases\`, and the text of all three prints it
+  beside the flow, so read it before porting, extending or redrawing the flow: a
+  dormant one may be one to retire.
 `;

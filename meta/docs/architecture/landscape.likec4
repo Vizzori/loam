@@ -17,11 +17,11 @@
 //     src/commands/<name>.ts   -> loam.commands.<name>     (the 5 loose modules)
 //
 // 75 containers, and one edge for every VALUE import that crosses two of them:
-// 506 of them — 206 out of core (its packages and its loose modules alike), 231
+// 508 of them — 206 out of core (its packages and its loose modules alike), 233
 // from a command into core, 39 command to command, 30 out of cli.ts. These are
 // the counts `npm run meta:check` prints (units / import edges) and
 // `node scripts/self-model.mjs --print` lists; they were last moved on
-// 2026-12-11 and drift with every package added, so trust the script over this
+// 2026-12-20 and drift with every package added, so trust the script over this
 // paragraph. (The split used to name "the loose modules" beside cli.ts; their
 // edges were always counted under core and commands.) A `-` in a directory name
 // becomes `_` in the element name, because a LikeC4 element name is an
@@ -259,6 +259,7 @@ model {
   loam.commands.context -> loam.core.pack
   loam.commands.context -> loam.core.projection
   loam.commands.context -> loam.core.repo
+  loam.commands.context -> loam.core.usecases
 
   loam.commands.delta -> loam.core.c4
   loam.commands.delta -> loam.core.capabilities
@@ -439,6 +440,7 @@ model {
   loam.commands.status -> loam.core.fleet_context
   loam.commands.status -> loam.core.repo
   loam.commands.status -> loam.core.status
+  loam.commands.status -> loam.core.usecases
   loam.commands.status -> loam.core.verify
   loam.commands.status -> loam.core.vocabulary
 

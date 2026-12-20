@@ -313,9 +313,9 @@ use case that opted in some other way.
 evidence>` line in its `description` — both visible in the renderer, so the verdict travels with
 the diagram. One warning, `usecase.dormant-unexplained`, for the tag without the line, at every
 scope that grades flows; the flow's other grades are untouched. One payload key, `dormant:
-{reason}`, on a dormant flow in every list a brief carries — `loam context`, `loam delta` (the
-fleet and feature flows, each hop's inside, `redraw`) and `loam status <FEAT>` — and a
-`DORMANT — <reason>` line under the flow in `loam context`'s text. The claim is authored and never
+{reason}`, on a dormant flow in the lists of `loam context`, `loam delta` (the fleet and feature
+flows, each hop's inside, `redraw`) and `loam status <FEAT>` — and a `DORMANT — <reason>` line
+beside the flow in the text of all three. The claim is authored and never
 checked; loam sees no production, and the agent pages say to mark a flow only on evidence a person
 gives.
 
@@ -323,7 +323,7 @@ gives.
 `tag dormant`: a changed stub must be frozen as a new legacy generation so `loam seed` still
 recognises an untouched map, and one declaration line is cheaper for the fleet that needs it. No
 listing answers "which flows are dormant" across the fleet, `keptBy` still counts a dormant flow as
-keeping its promise, and nothing reads production evidence — each waits for a reader who needs it.
+keeping its promise, `loam list suites` still counts its services, and nothing reads production evidence — each waits for a reader who needs it.
 
 #### Standalone JSON Schema documents are contracts — `schemas/<name>.schema.json`
 

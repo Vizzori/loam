@@ -179,10 +179,13 @@ added, and nothing was renamed or retired.
   it on living flows, and the feature gate (`--feature`, `loam status <FEAT>`, the archive) on a
   feature's own `usecases/` and `specs/<svc>/usecases/` flows. `loam explain` answers it.
 - One payload key was added, `dormant` (`{reason}`; `reason` is `null` when no line says why),
-  present only on a dormant flow, in every list that carries a flow: `loam context --json`'s
-  `useCaseSteps[]`, `loam delta --json`'s `useCases.flows[]`, `useCases.featureFlows.flows[]`, a
+  present only on a dormant flow: in `loam context --json`'s `useCaseSteps[]` and
+  `capabilities[].useCases[]`, `loam delta --json`'s `useCases.flows[]`, `useCases.featureFlows.flows[]`, a
   hop's `inside.flows[]` and `useCases.redraw[]`, and `loam status <FEAT> --json`'s
-  `useCases.flows[]`. `loam context` prints `DORMANT — <reason>` under the flow. A flow that is not
+  `useCases.flows[]` and `useCases.featureFlows.flows[]`. The text of all three prints
+  `DORMANT — <reason>` beside the flow. `loam list suites` does not mark one: a dormant flow still
+  counts in its suite and still keeps the promise its tags claim. `loam adopt`'s brief names the new
+  code among its checks. A flow that is not
   dormant carries exactly the keys it did, and no command, flag or exit code moved.
 
 ## [0.2.0-alpha.22] - 2026-12-09

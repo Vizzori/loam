@@ -33,6 +33,7 @@ import { compareIds } from "../repo/entries.js";
 import type { ParsedView } from "../c4/parsed/dynamic-views.js";
 import type { DocsDir } from "../kernel/ids/dirs.js";
 import { readUseCases, type UseCaseScan } from "./fleet.js";
+import { dormantKey, type Dormancy } from "./dormant/dormant.js";
 import { viewFile } from "./place.js";
 import { participantsOf } from "./suites/participants.js";
 
@@ -42,6 +43,8 @@ export interface ClaimingFlow {
   title?: string;
   /** Repo-relative document the view is written in. */
   file: string;
+  /** Present only on a flow tagged `#dormant` — see `./dormant/dormant.ts`. */
+  dormant?: Dormancy;
 }
 
 /** The tag spelling a declared capability id would carry — `identity/tokens` → `cap-identity-tokens`. */
@@ -67,7 +70,12 @@ export function flowsClaiming(scan: UseCaseScan, capability: string): ClaimingFl
   const tag = tagFor(capability);
   return scan.views
     .filter((view) => claims(view, tag))
-    .map((view) => ({ id: view.id, ...(view.title === undefined ? {} : { title: view.title }), file: viewFile(view) }))
+    .map((view) => ({
+      id: view.id,
+      ...(view.title === undefined ? {} : { title: view.title }),
+      file: viewFile(view),
+      ...dormantKey(view),
+    }))
     .sort((a, b) => compareIds(a.file, b.file) || compareIds(a.id, b.id));
 }
 
