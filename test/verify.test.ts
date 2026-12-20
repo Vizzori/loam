@@ -935,6 +935,23 @@ describe("composing --results with --record", () => {
     expect(anyRecord(p)).toBe(false);
   });
 
+  it("the refusal names the mechanical channel left unused for a leftover kind, not only --record", async () => {
+    // A walk ran --results alone with one api.exposes claim left over and was
+    // told only "--record". The contract-test channel answers exactly that
+    // kind, and an unprovable claim may be recorded `unconfirmed` with a note.
+    const p = await project();
+    const report = await writeReport(p, [{ digest: scenarioDigest1 }]);
+    const res = await runLoam(p.workDir, "verify", FEAT, "--results", report, "--json");
+    expect(res.code).toBe(1);
+    const message: string = JSON.parse(res.stdout).error.message;
+    expect(message).toContain("--results answers only the scenario.tested claims");
+    expect(message).toContain("--contract-results <report.json>");
+    expect(message).toContain("--record <answers.json>");
+    expect(message).toContain("unconfirmed");
+    // the channel already given is not offered back
+    expect(message).not.toContain("--results <report.json>");
+  });
+
   it("an archived feature's record is frozen against --results too", async () => {
     const p = await project();
     const report = await writeReport(p, [{ digest: scenarioDigest1 }]);

@@ -93,6 +93,7 @@ async function documentFindings(paths: string[], check: LinkCheck): Promise<Find
         message:
           `${repoPath(check.docsDir, path)} could not be read, so its links were not checked — ` +
           `${err instanceof Error ? err.message : String(err)}`,
+        locations: [{ path: repoPath(check.docsDir, path), role: "primary" }],
       });
       continue;
     }

@@ -992,7 +992,11 @@ scope holding no target says it graded nothing rather than reporting the word va
 is graded by what in it the branch changed: a call edge the branch added or edited is checked
 against its provider's contract even when the provider is out of scope, and the fleet-wide
 vocabulary warnings (a permission, capability, obligation or glossary term nothing cites) and the
-AGENTS.md stamp ride the run only when the file that carries them changed.
+AGENTS.md stamp ride the run only when a file of that vocabulary changed. A branch that changed only
+`capabilities/`, `glossary/` or `AGENTS.md` brings the landscape into scope too, with that
+vocabulary's findings and the landscape's errors; the map's own warnings ride only a branch that
+changed `architecture/`, the root `likec4.config.json` or a `subsystem.yaml` — the files that decide
+what the map draws.
 
 **`loam gherkin`** — a feature's changed requirements, or (without a feature) the full living suite.
 Deterministic, digest-stamped, regeneration-owned; run in the service's own repo.

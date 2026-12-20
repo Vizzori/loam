@@ -4,7 +4,8 @@
  * lives in `diff.ts` beside the envelope; this module owns only the text.
  */
 import { SEVERITY_MARK } from "../../core/vocabulary/report.js";
-import { NOT_COMPARED, type FleetDiff, type ServiceDiff } from "../../core/diff/semantic.js";
+import { type FleetDiff, type ServiceDiff } from "../../core/diff/semantic.js";
+import { NOT_COMPARED } from "../../core/diff/not-compared.js";
 
 function printService(s: ServiceDiff): void {
   console.log(`\n${s.id} — ${s.change}`);
@@ -25,12 +26,23 @@ function printService(s: ServiceDiff): void {
   }
 }
 
+/**
+ * One family per line: the entries carry their own commas (`capabilities/,
+ * architecture/capabilities.yaml`), and thirteen of them on the one parenthesised
+ * line the single `arch.spec.md` entry used to fit on is a line nobody reads
+ * to the end — which is the whole job of the list.
+ */
+function printNotCompared(indent: string): void {
+  console.log(`${indent}not compared — this diff says nothing about:`);
+  for (const family of NOT_COMPARED) console.log(`${indent}  - ${family}`);
+}
+
 export function printDiff(diff: FleetDiff, base: { ref: string; commit: string }): void {
   console.log(`diff vs ${base.ref} (${base.commit.slice(0, 12)})`);
   const changed = diff.services.filter((s) => s.change !== "unchanged");
   if (changed.length === 0) {
     console.log("  no fleet-meaningful changes");
-    console.log(`  (not compared: ${NOT_COMPARED.join(", ")})`);
+    printNotCompared("  ");
     return;
   }
   for (const s of changed) printService(s);
@@ -40,5 +52,5 @@ export function printDiff(diff: FleetDiff, base: { ref: string; commit: string }
       (sum.unreadable > 0 ? ` · ${sum.unreadable} unreadable` : "") +
       (diff.breaking ? " · BREAKING" : ""),
   );
-  console.log(`(not compared: ${NOT_COMPARED.join(", ")})`);
+  printNotCompared("");
 }

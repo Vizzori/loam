@@ -170,6 +170,12 @@ export interface KeptByFlow {
  * ELSE reports the second — `core/coherence/declared.ts` keeps
  * `capability.invalid` for `validate --all`. Without the sentence the run
  * refuses, names the wrong cause, and points at nothing.
+ *
+ * It is a clause, never another finding's message: it is spliced mid-sentence
+ * ahead of ", so a `#req-` claim could not be resolved either way", and a
+ * refusal's own remedy pasted there reads as the reason
+ * (`core/delta/flows/unread.ts`). Where another finding already carries the
+ * errors, point at it.
  */
 export type FlowCorpus =
   | { graded: true; kept: readonly KeptByFlow[] }
@@ -246,7 +252,9 @@ export function uncoveredIssues(
           "this promise again is a fleet-scope warning (capability.requirement-unrealized) nobody reads. " +
           `Three ways on: add \`Realizes: ${entry}\` to the service requirement that carries part of it; ` +
           `if the promise CROSSES services, write the flow that keeps it as features/<FEAT>/usecases/<name>.likec4 and ` +
-          `tag its \`dynamic view\` \`#cap-${tagSlug(doc.id)}\` and \`#req-${tagSlug(r.id)}\` — the archive merges it into ` +
+          `tag its \`dynamic view\` \`#cap-${tagSlug(doc.id)}\` and \`#req-${tagSlug(r.id)}\`, each declared as a \`tag\` in ` +
+          "architecture/landscape.likec4's `specification` — in the same change where the map lacks it; a second declaration is a duplicate, and " +
+          "delta.likec4's never reaches a flow — the archive merges it into " +
           "architecture/usecases/ with everything else this feature lands; or archive with --approve to land the promise " +
           "ahead of the fleet and let capability.requirement-unrealized carry it.",
       });

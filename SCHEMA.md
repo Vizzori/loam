@@ -2287,15 +2287,20 @@ the source for tests.
   `operationId` ↔ requirement `Operations:`). `loam archive` **blocks on the gating issues**.
   Severity and gating answer two different questions — severity says whether the *document* is valid
   (`validate` fails on errors), gating says whether the *merge* is safe — and they usually agree:
-  errors gate, warnings do not. Where they diverge, the finding says so (`gates` in `--json`); the
-  warn-that-gates set holds six codes today — `delta.requirement-not-merged` (the shape is legal
-  OpenSpec, but the merge would silently drop the requirement), `delta.baseline-missing` and
-  `openapi.baseline-missing` (an unpinned delta is the silent-rollback shape — the baseline bullets
-  below), `scaffold.placeholder` and `intent.empty` (an unedited scaffold must not become living
-  truth), and `delta.changes-nothing` (a feature that would merge nothing at all must not report a
-  merge) — each a legal document whose merge would publish, destroy or claim something nobody chose.
-  Advisory warnings are printed with the plan and never block. `--approve` overrides the gating
-  issues only, and names each one it overrode. An operation that is missing from the provider's
+  errors gate, warnings do not. Where they diverge, the finding says so (`gates` in `--json`, and
+  `(<code> · gates archive)` on the text line); the warn-that-gates set holds eleven codes today —
+  `delta.requirement-not-merged` (the shape is legal OpenSpec, but the merge would silently drop the
+  requirement), `delta.baseline-missing`, `openapi.baseline-missing` and `asyncapi.baseline-missing`
+  (an unpinned delta is the silent-rollback shape — the baseline bullets below),
+  `openapi.op-revived` and `asyncapi.slot-revived` (the merge would bring back what an archived
+  feature retired), `scaffold.placeholder` and `intent.empty` (an unedited scaffold must not become
+  living truth), `delta.changes-nothing` (a feature that would merge nothing at all must not report a
+  merge), `capability.uncovered` (a promise nothing realizes would land and never be mentioned
+  again) and `delta.element-pending` (the element it draws waits on another feature in flight) —
+  each but the last a legal document whose merge would publish, destroy or claim something nobody
+  chose; the last is an ordering wait. Advisory warnings are printed with the plan and never block.
+  `--approve` overrides the gating issues only — every warning above but `delta.element-pending`,
+  which only the other feature's archive clears — and names each one it overrode. An operation that is missing from the provider's
   OpenAPI but defined by another feature still in flight is graded down to a warning
   (`spec-api.op-pending` / `c4-api.op-pending`) naming that feature — archive it first — because the
   fix is ordering, not authoring.
@@ -2603,7 +2608,9 @@ because tests live with the code they gate. The output root is `<gherkinDir>/loa
 `gherkinDir` is an optional `loam.json` fact (default `features`, the cucumber convention; a
 non-string refuses the config like a malformed `docsDir`). The `loam/` subdirectory is loam's own
 derived space, and the ownership rule is absolute both ways: regenerating a scope rewrites that
-scope's files and deletes its orphans (reported), and loam never writes or deletes a byte outside
+scope's files and deletes its orphans (reported) — from a feature run, also an older copy of a
+requirement it writes, under another name and held by no feature in flight — and loam never
+writes or deletes a byte outside
 `loam/` — step definitions and hand-written features live outside it, untouched. An emission with
 nothing to emit creates nothing: an empty `loam/` would read as a whole suite gone missing.
 
@@ -2623,7 +2630,15 @@ digest:
 - file naming: `<slug>.feature` (business axis) / `arch--<slug>.feature` (arch axis) — flat and
   diffable. Slugs lowercase the name and collapse every non-alphanumeric run to one hyphen, so no
   business slug can ever begin `arch--`; requirements slugging identically are numbered in document
-  order (`retry.feature`, `retry-2.feature`);
+  order (`retry.feature`, `retry-2.feature`). A feature run names each file as the living run names
+  the requirement it changes, selected as the archive merge selects it (`Requirement-ID:`, else the
+  exact heading, among the requirements as the delta's earlier ADDED and MODIFIED entries left
+  them; a REMOVED entry is not read), and numbers one that selects nothing past every living name,
+  so when it runs a feature's file takes no other requirement's living file name. An archive that
+  adds, removes or renames a requirement in the same `-N` sequence (slugging alike, or slugging to
+  a numbered name such as `Retry 2`) can renumber the living suite: after the feature's own
+  archive the next living run renames the files, and while the feature is in flight its next run
+  moves its file;
 - steps: a scenario body line that is a list bullet (`-`, `*`, `+`) whose text — after stripping the
   marker and a `**bold**` wrapper around the keyword, trailing colon tolerated — opens with
   Given/When/Then/And/But (case-insensitive, so the OpenSpec `- **WHEN** ...` convention counts)
@@ -2742,10 +2757,24 @@ requirements, digests unchanged, and the same bytes grade current with no rewrit
 guards the writer too: a living-mode `loam gherkin` neither deletes NOR overwrites an in-flight
 file, even when a MODIFIED requirement's living emission collides with its filename — the file is
 reported as kept (`action: "kept"` under `--json`), because replacing it would silently revert the
-delta's wording mid-flight. An abandoned feature's tag names nothing active, so its files fall to
-`gherkin.orphaned` and regeneration removes them. Mid-flight, a MODIFIED requirement's reworded
-living scenarios do report `gherkin.missing` — the suite tests the delta's words while the living
-spec still promises the old ones; that is true, and archiving the feature clears it.
+delta's wording mid-flight. Both that exemption and `loam gherkin <FEAT>`'s `gherkin-conflict` find
+the in-flight file by the requirement it renders — its axis (`@architecture` or not) and its
+`Feature:` name — and not only under the file name the plan computes, which a loam upgrade, a move
+or rename by hand, or an archive that renumbers the `-2` counter can move. A living run keeps such a
+file under the name it has (`path` names it), writes nothing under the planned name, and deletes
+what sits there; a feature run refuses unless the planned name already holds its own file. The
+planned path is checked first, whichever requirement its in-flight file renders: a living run keeps
+that file, and a feature run refuses on another feature's. So when another feature's archive gives
+the name of a feature's file to another requirement (the one it adds, or, by removing or renaming
+one ahead of it, a living requirement that had a file), the living run writes nothing for that
+requirement and deletes a file it had under another name (`gherkin.missing`), until the holding
+feature's own run or its archive, and the living run after it. A feature run also deletes a stamped
+file for a requirement it writes when that file sits under another name and no feature in flight
+holds it, as it replaces one under the same name. An abandoned feature's tag names nothing active,
+so its files fall to `gherkin.orphaned` and regeneration removes them. Mid-flight, a MODIFIED
+requirement's reworded living scenarios do report `gherkin.missing` — the suite tests the delta's
+words while the living spec still promises the old ones; that is true, and archiving the feature
+clears it.
 
 The loop is closed end to end: generate → write step definitions (outside `loam/`) → run the suite
 with a JSON report — `cucumber-js --format json:report.json`, the CI recipe; cucumber-jvm, behave
@@ -3913,7 +3942,9 @@ own runner-neutral shape, chosen by its marker key:
 
 `digest` is the 16 lowercase hex of the `@loam-digest-…` tag `loam gherkin` stamped on the scenario.
 An entry carries no steps, so it is held to its `status` alone — the step-count check above is a
-property of the cucumber shape.
+property of the cucumber shape — and a `failed` entry's note names that status and no step
+(`reported 'failed' — the entry carries a status and no steps`): the report never said where it
+failed.
 `status` is `passed` or `failed` — nothing else. `test` is optional free text: the runner's own name
 for the run, used as the evidence string a reader follows. `loamScenarioReport: 1` is the format
 version this loam reads; any other value refuses rather than being partly understood.

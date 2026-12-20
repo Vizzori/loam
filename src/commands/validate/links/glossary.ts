@@ -60,6 +60,7 @@ export async function glossaryFindings(docsDir: DocsDir, fleet: FleetContext): P
           "A term becomes checkable when a requirement, capability or intent cites it — " +
           "`[Order](../../glossary/order.md)` — and until then the definitions are a document nothing joins to.",
         details: unlinked.map(({ term }) => term.id),
+        locations: [{ path: repoPath(docsDir, root), role: "scope" }],
       },
     ];
   }
@@ -74,5 +75,6 @@ export async function glossaryFindings(docsDir: DocsDir, fleet: FleetContext): P
         : ", only from other terms — which says the glossary is consistent, not that the fleet uses the word.") +
       ` Cite it as \`[${term.id}](<relative>/glossary/${term.id}.md)\` from the requirement or capability that uses it, or delete the definition.`,
     ...(within.length === 0 ? {} : { details: within }),
+    locations: [{ path: `${repoPath(docsDir, root)}/${term.id}.md`, role: "primary" as const }],
   }));
 }

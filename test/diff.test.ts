@@ -800,8 +800,44 @@ describe("loam diff — output modes", () => {
       expect(human.stdout).toContain("no fleet-meaningful changes");
       // …and what it did not look at, so a quiet diff over an arch.spec.md
       // edit is not read as "nothing changed".
-      expect(human.stdout).toContain("(not compared: arch.spec.md requirements)");
-      expect(payload.notCompared).toEqual(["arch.spec.md requirements"]);
+      expect(human.stdout).toContain("not compared — this diff says nothing about:");
+      expect(human.stdout).toContain("  - arch.spec.md requirements");
+      expect(payload.notCompared?.[0]).toBe("arch.spec.md requirements");
+    } finally {
+      await p.destroy();
+    }
+  });
+
+  it("a branch that only redraws the fleet says the map was not compared", async () => {
+    // The diff reads the map's edges only to name consumers. A new edge is
+    // no change it reports — and the disclosure used to name arch.spec.md
+    // alone, so this branch read as one that changed nothing at all.
+    const p = await makeProject(providerFixture());
+    try {
+      commitBase(p.docsDir);
+      await writeFile(
+        join(p.docsDir, "architecture", "landscape.likec4"),
+        CONTAINER_EDGE_LANDSCAPE.replace(
+          "  checkoutWeb -> paymentService.api",
+          "  paymentService -> checkoutWeb 'Notifies'\n  checkoutWeb -> paymentService.api",
+        ),
+        "utf8",
+      );
+      const { code, payload } = await diffJson(p, "main");
+      expect(code).toBe(0);
+      expect(payload.services?.every((s) => s.change === "unchanged")).toBe(true);
+      const human = await runLoam(p.workDir, "diff", "--base", "main");
+      expect(human.stdout).toContain("no fleet-meaningful changes");
+      for (const family of [
+        "the architecture/ project's elements, edges and deployment",
+        "fleet flows (architecture/usecases/)",
+        "capability promises (capabilities/, architecture/capabilities.yaml)",
+        "JSON Schemas (schemas/)",
+        "features in flight and archived features (features/), verification records included",
+      ]) {
+        expect(payload.notCompared).toContain(family);
+        expect(human.stdout).toContain(`  - ${family}`);
+      }
     } finally {
       await p.destroy();
     }

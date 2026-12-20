@@ -383,14 +383,42 @@ describe("E2 C4→API: every tagged edge's op must be defined by the TARGET serv
     // spec delta governs createSplit under payment-split-service, but the edge now
     // targets payment-service. `c4.op-ungoverned` joins per service, so it fires
     // here — an operationId governed in one contract says nothing about another's.
-    expect(issues).toHaveLength(2);
-    expect(warns(issues).map((i) => i.code)).toEqual(["c4.op-ungoverned"]);
+    // `api.op-unconsumed` joins per service the same way: the edge onto
+    // payment-service does not consume the createSplit payment-split-service adds.
+    expect(issues).toHaveLength(3);
+    expect(warns(issues).map((i) => i.code)).toEqual(["c4.op-ungoverned", "api.op-unconsumed"]);
     const errs = errors(issues);
     expect(errs).toHaveLength(1);
     expect(errs[0]!.code).toBe("c4-api.op-undefined");
     expect(errs[0]!.message).toContain("createSplit");
     expect(errs[0]!.message).toContain("payment-service");
     expect(errs[0]!.message).toContain("contract");
+  });
+
+  it("an undefined call names the file that adds the operation, and what a new specs/<target>/ owes", async () => {
+    // A FEAT-130 walk read "payment-service's OpenAPI does not define it" and
+    // could not tell where the operation goes, nor that creating the folder
+    // makes the target a service the feature touches.
+    const files = coherentFixture();
+    files[`${FEATURE_REL}/delta.likec4`] = delta(`  paymentService = softwareSystem 'payment-service'
+  paymentSplitService = softwareSystem 'payment-split-service' {
+    #FEAT-1
+  }
+  paymentSplitService -> paymentService 'Calls createSplit' {
+    #FEAT-1
+    metadata { op 'createSplit' }
+  }`);
+    const message = errors(await coherenceOf(files)).find((i) => i.code === "c4-api.op-undefined")?.message ?? "";
+    expect(message).toContain(`add it to ${FEATURE_REL}/specs/payment-service/openapi.yaml`);
+    expect(message).toContain("or correct the edge's op");
+    expect(message).toContain(`${FEATURE_REL}/specs/payment-service/spec.md`);
+  });
+
+  it("an undefined governed operation names the file, and that Operations: names the service's own operations", async () => {
+    const issues = await coherenceOf({ [`${FEATURE_REL}/specs/provider-svc/spec.md`]: specDelta("sharedOp") });
+    const message = errors(issues).find((i) => i.code === "spec-api.op-undefined")?.message ?? "";
+    expect(message).toContain(`add it to ${FEATURE_REL}/specs/provider-svc/openapi.yaml`);
+    expect(message).toContain("names provider-svc's OWN operations");
   });
 
   it("target lookup is keyed by element TITLE: specs under the element id do not satisfy the contract", async () => {
@@ -763,6 +791,26 @@ describe("W2 API→C4: feature-added operations should be consumed by a tagged e
     files[`${FEATURE_REL}/specs/payment-service/openapi.yaml`] = pinOpenapi(LIVING_OPENAPI, LIVING_OPENAPI);
     const issues = await coherenceOf(files);
     expect(issues).toEqual([]);
+  });
+
+  it("an edge onto one service does not consume the same operationId another service's contract adds", async () => {
+    // An operationId is unique only inside one contract. A walk added
+    // chargeSavedCard to both payment-service and checkout-web; the one edge
+    // called payment-service, and the name-only join let the phantom
+    // checkout-web operation validate clean.
+    const files = coherentFixture();
+    const phantom = `  /splits:
+    post:
+      operationId: createSplit
+      responses:
+        "200":
+          description: ok
+`;
+    files[`${FEATURE_REL}/specs/payment-service/openapi.yaml`] = pinOpenapi(LIVING_OPENAPI + phantom, LIVING_OPENAPI);
+    const unconsumed = (await coherenceOf(files)).filter((i) => i.code === "api.op-unconsumed");
+    expect(unconsumed).toHaveLength(1);
+    expect(unconsumed[0]!.message).toContain("createSplit");
+    expect(unconsumed[0]!.message).toContain("payment-service");
   });
 });
 

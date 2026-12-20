@@ -71,7 +71,7 @@ export const REFUSAL_MEANINGS = {
   "record-raced":
     "`loam verify --record` found the record changed between its locked read and the swap — an editor or a lock-ignoring writer landed first; nothing was written, and re-running merges over the record as it now stands.",
   "gherkin-conflict":
-    "`loam gherkin <FEAT>` would overwrite a `.feature` file owned by another feature still in flight — the whole emission refuses and names the owner; archive or coordinate with that feature first.",
+    "`loam gherkin <FEAT>` would overwrite a `.feature` file owned by another feature still in flight, or write a second file for a requirement whose file another feature in flight holds under another name — the whole emission refuses and names the owner's file; archive or coordinate with that feature first.",
   "vouch-raced":
     "`loam vouch` found the spec changed between reading and stamping — another vouch or an edit landed first; nothing was written, so re-read and re-run.",
   "vouch-unattended":

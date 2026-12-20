@@ -341,3 +341,67 @@ describe("--all puts the summary, the errors and the features before the service
     });
   });
 });
+
+/* ------------------------------------------------------------------ */
+/* A warning that gates the archive says so                            */
+/* ------------------------------------------------------------------ */
+
+describe("a warning that gates `loam archive` is marked as one", () => {
+  // The defect, met on a real feature walk: `validate --feature` exits 0 on a
+  // warning, and a warning that GATES the archive (`intent.empty`,
+  // `capability.uncovered`, …) printed with the same ⚠ as an advisory one. The
+  // run read green, the archive refused, and only `--json`'s `gates`, `loam
+  // status` or `archive --dry-run` could have said why.
+  const unwrittenIntent = (): Record<string, string> => ({
+    ...coherentFixture(),
+    "features/FEAT-1-split/intent.md": "---\nfeature: FEAT-1\nstatus: proposed\n---\n\n# Split payments\n",
+  });
+
+  it("marks the gating warning beside its code, leaves an advisory one plain, and says what it means", async () => {
+    await withProject(unwrittenIntent(), {}, async (p) => {
+      const res = await runLoam(p.workDir, "validate", "--feature", "FEAT-1");
+      expect(res.code, res.out).toBe(0);
+      const gating = lines(res.stdout).find((l) => l.includes("(intent.empty"));
+      expect(gating, res.stdout).toContain("(intent.empty · gates archive)");
+      const advisory = lines(res.stdout).filter((l) => l.includes("(c4.uncovered"));
+      expect(advisory.length, res.stdout).toBeGreaterThan(0);
+      for (const l of advisory) expect(l).not.toContain("gates archive");
+      expect(res.stdout).toContain("1 warning above gates `loam archive`");
+      expect(res.stdout).toContain("loam archive FEAT-1 --dry-run");
+
+      // Rendering only: the payload and the exit code are what they were.
+      const json = await runLoam(p.workDir, "validate", "--feature", "FEAT-1", "--json");
+      expect(json.code).toBe(0);
+      const report = JSON.parse(json.stdout) as JsonReport & { targets: { findings: (JsonFinding & { gates?: boolean })[] }[] };
+      const intent = report.targets.flatMap((t) => t.findings).find((f) => f.code === "intent.empty");
+      expect(intent).toMatchObject({ severity: "warn", gates: true });
+    });
+  });
+
+  it("prints the same mark on the feature's block in a fleet run", async () => {
+    await withProject(unwrittenIntent(), {}, async (p) => {
+      const res = await runLoam(p.workDir, "validate", "--all");
+      expect(res.stdout).toContain("(intent.empty · gates archive)");
+      expect(res.stdout).toContain("1 warning above gates `loam archive`");
+    });
+  });
+
+  it("says the same under --strict, where the run exits 1, without claiming validate passed", async () => {
+    await withProject(unwrittenIntent(), {}, async (p) => {
+      const res = await runLoam(p.workDir, "validate", "--feature", "FEAT-1", "--strict");
+      expect(res.code, res.out).toBe(1);
+      expect(res.stdout).toContain("1 warning above gates `loam archive`");
+      expect(res.stdout).toContain("fails validate only under --strict");
+      expect(res.stdout).not.toContain("exits 0");
+    });
+  });
+
+  it("prints no gating line for a feature whose warnings are all advisory", async () => {
+    await withProject(coherentFixture(), {}, async (p) => {
+      const res = await runLoam(p.workDir, "validate", "--feature", "FEAT-1");
+      expect(res.stdout).toContain("(c4.uncovered)");
+      expect(res.stdout).not.toContain("gates archive");
+      expect(res.stdout).not.toContain("gates `loam archive`");
+    });
+  });
+});

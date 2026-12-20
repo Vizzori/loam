@@ -16,7 +16,13 @@
  * archives, and is reported as kept. A FEATURE run cannot keep — the file it
  * wants holds one feature's delta — so when the file it would write belongs to
  * a different feature still in flight, the whole run refuses (`gherkin-conflict`)
- * and names the owner rather than reverting it.
+ * and names the owner rather than reverting it. Either way the in-flight file
+ * is found by the requirement it renders, not only under the name the plan
+ * computes: a living run writes no second file beside it, and the refusal
+ * names it under whatever name it has. A feature run likewise deletes a file
+ * for a requirement it writes when that file sits under another name and no
+ * feature in flight holds it, which is what it replaces when the names agree
+ * (./reconcile.ts says why).
  *
  * It refuses to run anywhere but the service's own repo — vouch's discipline,
  * for vouch's reason: the output lands in the repo loam is standing in, and
@@ -161,14 +167,34 @@ export function registerGherkin(program: Command): void {
       // a destructive one — an empty plan makes every existing .feature under
       // loam/ an orphan, and a living run DELETES its orphans. The whole
       // generated suite would go because a docs file was written by PowerShell.
+      //
+      // A feature run reads the living specs too, without emitting them: its
+      // files are named as the living run names the requirements they change
+      // (`planEmission`'s `living`), so when it runs it takes no other
+      // requirement's file name. A later archive can renumber the living suite
+      // under it (`fileNames` in core/gherkin/emit.ts says what then happens).
+      // An axis with no living spec yet is passed as an empty one, so its
+      // delta numbers as the merge would build that spec from nothing.
       const byAxis: Array<{ axis: SpecAxis; reqs: Requirement[] }> = [];
+      const living: Array<{ axis: SpecAxis; reqs: Requirement[] }> = [];
       const readSpec = async (path: string): Promise<Requirement[]> =>
         parseRequirements(decodeDocument(await readFile(path), path));
       try {
+        // The guard above proved `service` IS `config.service`; only the
+        // latter carries the load-time parse, so it is the pathable spelling.
+        const livingPaths = await locateServicePaths(config.docsDir, config.service);
+        if (feature === null && !existsSync(livingPaths.spec)) {
+          return fail(
+            json,
+            "unknown-target",
+            `No living spec at ${livingPaths.spec}. Run \`loam adopt\` for '${service}' first.`,
+          );
+        }
+        for (const axis of SPEC_AXES) {
+          const path = livingPaths[axis.key];
+          living.push({ axis, reqs: existsSync(path) ? (await readSpec(path)).filter((r) => r.kind !== "REMOVED") : [] });
+        }
         if (feature !== null) {
-          // `config.service`, not `service`: the guard above proved they are
-          // the same id, and only the config's copy carries the load-time
-          // parse, so it is the pathable spelling — same as the else arm.
           const paths = featureSpecPaths(feature.dir, config.service);
           for (const axis of SPEC_AXES) {
             const path = paths[axis.key];
@@ -178,21 +204,7 @@ export function registerGherkin(program: Command): void {
             byAxis.push({ axis, reqs });
           }
         } else {
-          // The guard above proved `service` IS `config.service`; only the
-          // latter carries the load-time parse, so it is the pathable spelling.
-          const paths = await locateServicePaths(config.docsDir, config.service);
-          if (!existsSync(paths.spec)) {
-            return fail(
-              json,
-              "unknown-target",
-              `No living spec at ${paths.spec}. Run \`loam adopt\` for '${service}' first.`,
-            );
-          }
-          for (const axis of SPEC_AXES) {
-            const path = paths[axis.key];
-            const reqs = existsSync(path) ? (await readSpec(path)).filter((r) => r.kind !== "REMOVED") : [];
-            byAxis.push({ axis, reqs });
-          }
+          byAxis.push(...living);
         }
       } catch (err) {
         if (!(err instanceof NotUtf8DocumentError)) throw err;
@@ -203,8 +215,8 @@ export function registerGherkin(program: Command): void {
       // it is the same string `loam verify` files the matching claims under.
       const plan = planEmission(byAxis, {
         service,
-        featureTag: scope.mode === "feature" ? scope.featureId : undefined,
         version: LOAM_VERSION,
+        ...(scope.mode === "feature" ? { featureTag: scope.featureId, living } : {}),
       });
 
       // `Set<string>`, not the ids' own brand — core/gherkin/stale.ts's reason:
@@ -225,10 +237,16 @@ export function registerGherkin(program: Command): void {
         const detail = conflicts
           .map((c) => `${rel(c.path)} is @${c.owners.join(" @")} (requirement '${c.requirement.name}')`)
           .join("; ");
+        // Two requirements can be refused on ONE file: one at its planned
+        // name, and the one the file renders, when an upgrade, a rename by
+        // hand, an archive that renumbered the living suite, or the owning
+        // feature's rename by Requirement-ID (which keeps the living file
+        // name) left it under the first one's name. So the count is of files.
+        const files = new Set(conflicts.map((c) => c.path)).size;
         const message =
-          `Cannot emit gherkin for ${scope.featureId}: ${conflicts.length} file(s) belong to another feature still in flight — ${detail}. ` +
-          `A .feature file carries one feature's delta; overwriting would revert that feature's wording and destroy the digest stamps \`loam verify --results\` matches on. ` +
-          `Archive (or abandon) the owning feature first, or rename the requirement in ${scope.featureId}'s delta so the two stop sharing a file name.`;
+          `Cannot emit gherkin for ${scope.featureId}: ${files} file(s) belong to another feature still in flight — ${detail}. ` +
+          `A requirement's .feature file carries one feature's delta: overwriting it would revert that feature's wording and destroy the digest stamps \`loam verify --results\` matches on, and writing a second file beside it would have the runner test the requirement twice. ` +
+          `Archive (or abandon) the owning feature first, or rename the requirement in ${scope.featureId}'s delta so the two stop sharing it and its file.`;
         if (json) {
           emitJsonError("gherkin-conflict", message, {
             conflicts: conflicts.map((c) => ({
@@ -321,7 +339,7 @@ export function registerGherkin(program: Command): void {
         dryRun,
         activeIds,
         writes: writes.length,
-        orphans: orphans.map((o) => o.path),
+        orphans,
       });
     });
 }

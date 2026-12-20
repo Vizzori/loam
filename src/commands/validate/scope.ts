@@ -29,7 +29,7 @@ import { existsSync } from "node:fs";
 import { serviceResolver } from "../../core/c4/resolve/service.js";
 import type { LoadedDoc } from "../../core/c4/likec4.js";
 import { edgeKey } from "../../core/diff/scope/edges.js";
-import { touched, type ValidateScope } from "../../core/diff/scope/changed-paths.js";
+import { mapChanged, touched, type ValidateScope } from "../../core/diff/scope/changed-paths.js";
 import { repoPath } from "../../core/envelope/json.js";
 import type { FleetContext } from "../../core/fleet-context.js";
 import { inOrder } from "../../core/kernel/concurrency.js";
@@ -81,12 +81,28 @@ export interface ScopedLandscape {
   fleet: FleetContext;
 }
 
-/** The landscape target's `findings` as a `--base` run reports them. */
+/**
+ * The landscape target's `findings` as a `--base` run reports them.
+ *
+ * A finding on no CARRIED row grades the map, and the map is what an
+ * `architecture/` branch changed — or one that changed the root
+ * `likec4.config.json` or a `subsystem.yaml`, which decide what the map draws
+ * (`mapChanged`). The landscape is also in scope for a branch
+ * that touched only the capability tree, the glossary or AGENTS.md
+ * (`fleetDocumentRoots`), and such a branch owes the map's WARNINGS nothing —
+ * the same over-grading the table exists to stop. Its ERRORS it does owe: an
+ * error is red on the unscoped run whoever wrote it (`link.unresolved` in a
+ * glossary page, `landscape.invalid` on a map nobody touched, which no service
+ * target carries once a landscape target exists), and dropping one is the only
+ * way this filter could turn a red run green.
+ */
 export async function scopedLandscapeFindings(findings: Finding[], scoped: ScopedLandscape): Promise<Finding[]> {
   const { docsDir, scope } = scoped;
+  const drawn = mapChanged(scope, docsDir);
   const kept = findings.filter((f) => {
     const carried = CARRIED.find((row) => row.carries(f.code));
-    return carried === undefined || carried.by(docsDir).some((abs) => touched(scope, repoPath(docsDir, abs)));
+    if (carried === undefined) return drawn || f.severity === "error";
+    return carried.by(docsDir).some((abs) => touched(scope, repoPath(docsDir, abs)));
   });
   return [...kept, ...(await changedEdgeFindings(scoped))];
 }

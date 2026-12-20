@@ -69,6 +69,26 @@ async function validateFeature(dir: string): Promise<{ code: number; findings: F
 }
 
 describe("the reported shape: a map that declares no kinds, a feature that draws one", () => {
+  it("the delta `loam new` scaffolds does not claim the map declares the kind it draws", async () => {
+    // The scaffold declares `relationship calls` and said "The fleet map
+    // declares the same ones" — over the shipped example map, which declares no
+    // relationship kind at all. A walk took the comment at its word.
+    const f = await exampleFleet([]);
+    try {
+      const map = await readFile(join(f.dir, "architecture/landscape.likec4"), "utf8");
+      expect(map).not.toMatch(/^\s*relationship calls\b/m);
+      const made = await runLoam(f.dir, "new", "FEAT-777", "--title", "scaffold", "--touches", "payment-service");
+      expect(made.code, made.out).toBe(0);
+      const delta = await readFile(join(f.dir, "features/FEAT-777-scaffold/delta.likec4"), "utf8");
+      expect(delta).toMatch(/^\s*relationship calls$/m);
+      expect(delta).not.toContain("declares the same ones");
+      expect(delta).toContain("must declare the same ones");
+      expect(delta).toContain("architecture/landscape.likec4");
+    } finally {
+      await f.done();
+    }
+  });
+
   it("validate --feature refuses it, naming the declaration to add and where", async () => {
     const f = await exampleFleet(KINDED);
     try {
@@ -268,6 +288,24 @@ describe("a declaration in another architecture/ document", () => {
       expect(hit, JSON.stringify(findings)).toHaveLength(1);
       expect(hit[0]!.message).toContain("Move `color brand #00ff00` from architecture/palette.likec4");
       expect(hit[0]!.message).not.toContain("#ff0000");
+    } finally {
+      await f.done();
+    }
+  });
+
+  it("a living project that does not parse on its own is named as the thing to fix first, not the delta", async () => {
+    // Two LIVING documents declare one tag: every feature in flight then gets
+    // `delta.merge-refused` quoting only living files, and its tail used to say
+    // "Fix the delta, then re-run" — sending the author to the one file that
+    // is not at fault.
+    const f = await exampleFleet([]);
+    try {
+      await writeFile(join(f.dir, "architecture/usecases/dup.likec4"), "specification {\n  tag platform\n}\n", "utf8");
+      const { findings } = await validateFeature(f.dir);
+      const refused = findings.find((x) => x.code === "delta.merge-refused");
+      expect(refused?.message, JSON.stringify(findings)).toContain("Duplicate tag 'platform'");
+      expect(refused?.message).toContain("landscape.invalid");
+      expect(refused?.message).toContain("fix that first");
     } finally {
       await f.done();
     }
