@@ -21,7 +21,7 @@ import { gherkinRoot } from "../gherkin/stamp.js";
 import { UnsafePathError } from "../kernel/path-safety.js";
 import { scanWritePathResidue } from "../staging/recovery/residue.js";
 import { type DoctorFinding, type DoctorReport } from "./report.js";
-import { canAccess, inspectConfig, inspectLandscape } from "./config.js";
+import { canAccess, inspectConfig, inspectLandscape, inspectRegistry } from "./config.js";
 import { inspectAgentSurface } from "./agents.js";
 import { gradeWritePathResidue } from "./residue.js";
 import { scanReports } from "./reports/scan.js";
@@ -161,6 +161,8 @@ export async function diagnose(cwd = process.cwd()): Promise<DoctorReport> {
         + "own directory (`npx likec4 start features/<FEAT>`) — being readable alone is what that file is for.",
     });
   }
+
+  if (docsDir !== null && exists && readable) await inspectRegistry(docsDir, findings);
 
   // What a killed writer left behind. Read from `scanWritePathResidue`, whose
   // spellings of `.loam-lock` / `.loam-commit` / the temp-file pattern are

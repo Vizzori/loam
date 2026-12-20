@@ -10,13 +10,16 @@ case for a change — the alternative that was rejected, the defect it came from
 generalises — lives where it is maintained: [SCHEMA.md](SCHEMA.md) for the rule,
 [ROADMAP.md](ROADMAP.md) for the priority and its exit criteria, and the commit that landed it._
 
-Five changes since `0.2.0-alpha.22`: standalone JSON Schema documents become contracts beside
+Six changes since `0.2.0-alpha.22`: standalone JSON Schema documents become contracts beside
 OpenAPI and AsyncAPI (the first section below, which states its own codes and what moves on
 upgrade), six defects found while authoring a real docs repo across two features in flight are
 fixed (the six sections after it), defects met walking one feature through loam in Ukrainian are
 fixed (the five sections after those, through the `loam diff` one), traps a team fell into on that
-same walk are fixed (the sections after those), and a use case production no longer runs can be
-marked dormant, with the reason (the last section, which states its own code and payload keys).
+same walk are fixed (the sections after those), a use case production no longer runs can be
+marked dormant, with the reason (the dormant-flow section, which states its own code and payload
+keys), and the docs repo can state where each service's code is checked out, in
+`architecture/repos.yaml` (the `repos.yaml` section, which states its own command, codes and what
+moves on upgrade). The last section corrects WORKFLOW's OpenCode permission rule.
 
 The six fixes added one stable code, `delta.element-pending`, and renamed or retired none. They
 added one payload value, an `element` reason in `loam dependencies --json`'s `edges[].reasons`,
@@ -590,6 +593,65 @@ the `landscape` target, where the run used to grade nothing.
   counts in its suite and still keeps the promise its tags claim. `loam adopt`'s brief names the new
   code among its checks. A flow that is not
   dormant carries exactly the keys it did, and no command, flag or exit code moved.
+
+### Added — `architecture/repos.yaml`: the docs repo can say where each service's code is checked out
+
+- New command `loam repo` with two verbs. `loam repo add <service> --remote <url> [--path <dir>]
+  [--subdir <dir>]` registers one service's repository in `architecture/repos.yaml`, creating the
+  file on first use; `--path` defaults to `../<repository name>` and must stay outside the docs
+  repo. `loam repo list` reports every entry with its checkout's `state` (`present`, `missing`,
+  `not-checkout`, `remote-mismatch`) and, for `missing`, the `clone` to make (`{remote, into}`),
+  plus `unregistered`, the services still owed an entry. loam never clones, fetches or pulls. Both
+  take `--json`; beside `command` and `verb`, `add` answers `{file, created, repo, warnings}` and
+  `list` `{file, exists, repos, problems, unregistered}`. A row's checkout `dir` and `codeRoot`, and
+  its clone's `into`, are absolute paths on this machine, as `doctor`'s docs `path` is; `path` is the
+  registry's own, relative to the docs repo. `--path` must be relative and stay outside the docs
+  repo — `add` refuses an absolute one, which in a hand-written entry is only the warning below. A
+  path typed with `\` is written with `/`, and a hand-written one is read with either separator on
+  every system. `add` keeps the other entries' values, order, quoting and comments, and the file's
+  line endings. Refusals use existing codes: `no-config`, `docs-missing`, `services-missing`, `invalid-option`,
+  `config-invalid`, `already-exists`, `docs-busy`, `commit-interrupted`, `merge-failed`,
+  `rollback-incomplete`. `add` commits through the journaled transaction every writer uses, with the
+  whole registration as its rerun.
+- `repo` is on the approved-verb list, and the `/loam-check` page names `loam repo add` in a fix
+  row, so the generated `loam-check` skill files' `allowed-tools:` gains `Bash(loam repo:*)` and
+  `Bash(npx loam repo:*)`. After upgrading, `loam doctor` reports `doctor.agent-files-stale` once
+  for those files — a warning `loam init` clears for every file still byte-identical to what loam
+  wrote. No other generated file changes.
+- **The file is a switch.** A docs repo without `architecture/repos.yaml` is graded exactly as
+  before. Once it exists, `loam validate` reports every service under `services/` without an entry
+  as `repo.unregistered` (error, on the service's own target, so `loam validate <id>` and `--service
+  <id>` from the docs repo raise it too — never on the target of the service a service repo is bound
+  to, nor beside `service.unknown`). The file's own faults ride the fleet target:
+  `repo.registry-invalid` and `repo.entry-invalid` (errors), `repo.path-inside` (error: a clone
+  inside the docs repo is invisible to an agent's code search), `repo.path-absolute` and
+  `repo.undeclared` (warnings; an entry for a service that a feature in flight introduces is not
+  undeclared). `validate --all --base` grades them when a branch edits the file. On such a branch the
+  fleet target also carries `repo.unregistered` for every unregistered service out of scope, so
+  creating the file or deleting an entry is red before the merge, not after it. `validate --spine`
+  hides the whole `repo.*` family, as it hides every axis that is not a join on the map. None of
+  them reads the local clones.
+- **No credential is stored or printed.** A `--remote` with a user name or a token before the host of
+  an http(s) URL is refused (`invalid-option`), a hand-written one is `repo.entry-invalid`, and
+  neither message repeats the value. Remotes read from a clone's git config lose that part before
+  `repo list` or `doctor` names them. A remote that starts with `-`, or holds white space, a control
+  character, a double quote, a backtick or `$(`, is refused the same way, and the clone both commands
+  print is `git clone -- "<remote>" "<dir>"`.
+- `loam doctor` gains two warnings: `doctor.registry-invalid`, and `doctor.checkout-mismatch` for a
+  registered path holding something other than a clone of the registered remote. A path holding
+  nothing is not reported.
+- SCHEMA.md's `loam.json` section no longer says "no registry"; it names the new file, which has a
+  section of its own. Nothing about `loam.json` changed. No existing command, flag, code or payload
+  key changed; the commands that read code (`vouch`, `gherkin`, `verify`, `sources` in `validate`)
+  do not read the registry yet.
+
+### Fixed — WORKFLOW's OpenCode permission rule covers `npx loam` and says what it is for
+
+- The OpenCode row of WORKFLOW's host table said to allow `loam *`, which OpenCode already does by
+  default, and named no `npx loam` form, so its `vouch` rule missed the devDependency install. It
+  now says nothing is needed for loam to run, and a new **OpenCode** paragraph gives the rule that
+  makes `loam vouch` ask, with `npx loam` twins, in OpenCode 1.x's `permission` object and in 2.x's
+  `permissions` list. Documentation only; no code, flag or payload key changed.
 
 ## [0.2.0-alpha.22] - 2026-12-09
 

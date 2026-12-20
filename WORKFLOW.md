@@ -107,8 +107,10 @@ governed boundary's OpenAPI contract. An architecture requirement can instead sa
 This is the scale-up path of the
 [five-minute trial](README.md#quick-start): the same wiring, done
 deliberately across every repository. A fleet of ten services is **eleven repositories**: one docs
-repo and ten service repos, each with its own committed `loam.json`. There is no batch command and
-no fleet manifest, deliberately — the wiring is one file per repo, and it is reviewable. In order:
+repo and ten service repos, each with its own committed `loam.json`. There is no batch command,
+deliberately — the wiring is one file per repo, and it is reviewable. The docs repo MAY also state
+where each service's code is checked out, in `architecture/repos.yaml` (`loam repo add`; SCHEMA.md
+has the file): once that file exists, every service is owed an entry in it. In order:
 
 1. **Create the docs repo.** In an empty directory that will be the shared source of truth:
 
@@ -715,7 +717,7 @@ own docs described it on 2026-10-27:
 | Claude Code | `$feature`, `$service`, `$title`, named in `arguments:` | each skill's `allowed-tools`, written for you | `.mcp.json` |
 | GitHub Copilot | prompt files: `${input:feature:…}`; skills: `<FEAT-id>`, from the request | CLI: `copilot --allow-tool 'shell(loam:*)' --deny-tool 'shell(loam vouch)'`; VS Code: `"chat.tools.terminal.autoApprove": { "/^(npx )?loam (?!vouch\\b)/": true }` | `.mcp.json` (CLI and VS Code); the cloud agent's JSON is printed for the repository settings |
 | Codex | skills: `<FEAT-id>`, from the request | nothing to set: an installed `loam` runs inside Codex's sandbox | `.codex/config.toml`, read once the project is trusted |
-| OpenCode | commands: `$1`, which OpenCode fills; skills: `<FEAT-id>` | `"permission": { "bash": { "loam *": "allow", "loam vouch*": "ask" } }` in `opencode.json` — the last matching rule wins | `opencode.json`, under `mcp` |
+| OpenCode | commands: `$1`, which OpenCode fills; skills: `<FEAT-id>` | nothing to set: OpenCode runs every command unasked by default. What to set is an `ask` for `loam vouch` (**OpenCode**, below) | `opencode.json`, under `mcp` |
 
 Claude Code counts `$N` from zero, so a numbered `$1` took a command's second argument; named
 arguments have no index to get wrong. Hosts that fill in nothing — Cline, Kilo Code, Roo Code, and
@@ -744,6 +746,36 @@ never rewrites it. Its own comments say what a first task should confirm.
 target writes them. It used to write `.codex/skills/`, which Codex still loads, so each skill showed
 twice. A re-run of `loam init` for codex removes the copies there that loam wrote and nobody
 edited; an edited one is left in place, listed under `superseded` and named in the human output.
+
+**OpenCode** allows every command unless its config says otherwise, on both of its release lines,
+so `loam` runs without a rule. The rule worth adding makes `loam vouch` ask, because nothing in a
+skill stops it there: OpenCode reads neither `allowed-tools` nor `disallowed-tools`, and `vouch`'s
+refusal without a terminal gives way to `--yes`. The last matching rule wins, so the `vouch` rules
+come last. The `allow` pair matters only where the team's config asks before every shell command,
+and each rule has an `npx loam` twin for a repository that installs loam as a devDependency.
+OpenCode 1.x takes them in `opencode.json` as
+
+```json
+"permission": {
+  "bash": {
+    "loam *": "allow",
+    "npx loam *": "allow",
+    "loam vouch*": "ask",
+    "npx loam vouch*": "ask"
+  }
+}
+```
+
+2.x still reads that object, marked deprecated; its own spelling is the `permissions` list:
+
+```json
+"permissions": [
+  { "action": "shell", "resource": "loam *", "effect": "allow" },
+  { "action": "shell", "resource": "npx loam *", "effect": "allow" },
+  { "action": "shell", "resource": "loam vouch*", "effect": "ask" },
+  { "action": "shell", "resource": "npx loam vouch*", "effect": "ask" }
+]
+```
 
 **One copy for a mixed team.** `--tools agents` writes `.agents/skills/` alone, and Copilot,
 Codex and OpenCode all read it, as do Cursor, Gemini CLI, Zed and Roo Code. A host's own target adds
@@ -878,6 +910,7 @@ Every command takes `--json`; findings carry stable codes (`c4.valid`, `spine.op
 | `loam instructions [<workflow>] [args...]` | `--fix-tables`, `--no-fix-tables` | Print one of the six workflow protocols, the separate `loam-report` support protocol, or one of the five reference pages `loam-codes`, `loam-spine`, `loam-authoring`, `loam-done-check` and `loam-drawing`, version-matched to this binary. Workflow `$1`/`$2` placeholders are filled; support/reference pages take no arguments. Reads no config. `--no-fix-tables` collapses the per-code fix tables to a line each, keeping the paragraph that says which scope graded them: `loam-check`'s page, almost all of it fix tables, comes back in a few kilobytes, while a support/reference page holds no such table and comes back byte-identical. `loam-check` is printed that way by default; `--fix-tables` prints its whole page |
 | `loam explain [<subject>]` | `--codes` | Explain a finding code, a refusal code, or a concept term. Most finding prose is parsed at runtime from the shipped fix tables, so it cannot drift from the binary; the `doctor.*`, `next.*`, `diff.*` and `gate.*` families, which no fix table grades, are answered from a registry written beside them. Every text-mode refusal prints `<code>  ·  loam explain <code>` on stderr and every non-`ok` finding line carries its code in parentheses, so the lookup is reachable without re-running under `--json`. The concept terms cover every word loam prints to a person — the stages (`ready`, `done`), the claim kinds, the `loam tasks` steps, the maturity ladder. Omit the subject to list the terms; `--codes` lists the whole vocabulary — every finding code and every refusal code it can answer, each row the same answer `explain <code> --json` gives for that one |
 | `loam open` | `--root <dir>` `--out <file>` `--force` | Write a `.code-workspace` joining the docs repo and every service checkout whose committed `loam.json` binds to it. Never overwrites without `--force` |
+| `loam repo` | `add <service>` `--remote <url>` `--path <dir>` `--subdir <dir>`, `list` | Register where a service's code is checked out, beside the docs repo, in `architecture/repos.yaml` — created on first use, which makes `loam validate` owe every service an entry (`repo.unregistered`). `list` shows what is cloned here and the clone to make for what is not. loam never clones |
 | `loam mcp` | `--author` | Serve sixteen read tools, version-matched instruction resources and a declared envelope output schema over MCP. `--author` adds `new`, `rebase`, `gherkin` and an archive dry-run; it never exposes `vouch`, verification recording or a committing archive — [the MCP server](#the-mcp-server) |
 | `loam new <FEAT>` | `--title <text>` `--touches <id>` `--new-service <id>` `--capability <id>` `--modifies <Req-ID>` | Scaffold a feature: intent, C4 delta, a requirement delta per service named by `--touches`/`--new-service`, and a capability delta per promise named by `--capability` (all repeatable). `--modifies` copies a touched service's living requirement into an uncommented `## MODIFIED Requirements` block with its `Based-On:` pin already set, so a small change is new → edit → archive; when every touched service is rewritten that way and nothing is introduced, no `delta.likec4` is written |
 | `loam show <service\|FEAT>` | `--type <kind>` | Everything loam knows about one service or feature. A feature's JSON includes a semantic `review` pack: intent, exact architecture objects, API/event slices, dependencies, artifacts, verification, blockers and next actions. `--type` forces an ambiguous reading |

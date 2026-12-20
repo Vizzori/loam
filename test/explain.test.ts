@@ -558,13 +558,15 @@ describe("the family registry answers what no fix table reaches, and only that",
     // `next.redraw-flows` (a service's living flows a feature makes untrue),
     // to 70 in all. And one more on 2026-10-30: `next.vouch` (the first vouch
     // a documented service is owed, which the fleet form never asked for),
-    // to 71 in all.
+    // to 71 in all. `doctor.` grew by two deliberately on 2026-12-02:
+    // `doctor.registry-invalid` and `doctor.checkout-mismatch` (the repository
+    // registry, architecture/repos.yaml), to 73 in all.
     const byFamily = (prefix: string): string[] => registry.filter((code) => code.startsWith(prefix));
-    expect(byFamily("doctor.")).toHaveLength(22);
+    expect(byFamily("doctor.")).toHaveLength(24);
     expect(byFamily("next.")).toHaveLength(29);
     expect(byFamily("diff.")).toHaveLength(16);
     expect(byFamily("gate.")).toHaveLength(4);
-    expect(registry).toHaveLength(71);
+    expect(registry).toHaveLength(73);
     for (const code of registry) {
       const entry = familyFinding(code)!;
       expect(entry.scope.startsWith("loam "), `${code}'s scope must name the invocation that emits it`).toBe(true);

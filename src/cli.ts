@@ -28,6 +28,7 @@ import { registerExplore } from "./commands/explore.js";
 import { registerContext } from "./commands/context/context.js";
 import { registerMcp } from "./commands/mcp/mcp.js";
 import { registerOpen } from "./commands/open.js";
+import { registerRepo } from "./commands/repo/repo.js";
 import { registerInstructions } from "./commands/instructions.js";
 import { registerExplain } from "./commands/explain/explain.js";
 import { registerMigrateOpenSpec } from "./commands/migrate-openspec/migrate-openspec.js";
@@ -91,6 +92,7 @@ export function buildProgram(): Command {
   registerInstructions(program);
   registerExplain(program);
   registerOpen(program);
+  registerRepo(program);
   registerMigrateOpenSpec(program);
 
   groupCommands(program);
@@ -140,7 +142,7 @@ export const HELP_EPILOG = [
  * typography, not surface.
  */
 const HELP_GROUPS: Record<string, string> = {
-  init: "Set up", seed: "Set up", doctor: "Set up", open: "Set up", mcp: "Set up",
+  init: "Set up", seed: "Set up", doctor: "Set up", open: "Set up", repo: "Set up", mcp: "Set up",
   list: "Read the fleet", status: "Read the fleet", show: "Read the fleet",
   explore: "Read the fleet", context: "Read the fleet", dependencies: "Read the fleet",
   explain: "Read the fleet", instructions: "Read the fleet", steps: "Read the fleet",

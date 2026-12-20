@@ -65,6 +65,7 @@ export const LOAM_ALLOWED_VERBS = [
   "list",
   "new",
   "rebase",
+  "repo",
   "show",
   "status",
   "steps",

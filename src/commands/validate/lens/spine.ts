@@ -67,6 +67,9 @@ export const SPINE_HIDE_PREFIX: readonly string[] = [
   "frontmatter.", "intent.", "delta.", "sources.", "evidence.", "gherkin.", "verify.",
   "cross.", "permissions.", "capability.", "obligation.", "glossary.", "health.",
   "covers.", "archedge.", "usecase.", "deployment.", "link.", "c4-api.", "c4-event.", "c4.",
+  // Where each service's code is checked out: wiring for the people and agents
+  // who work on the code, graded by no join on the map.
+  "repo.",
 ];
 
 /**

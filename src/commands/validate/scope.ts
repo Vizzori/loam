@@ -26,6 +26,7 @@
  * `service.no-model` reddening exactly the labour that path asks for.
  */
 import { existsSync } from "node:fs";
+import { reposPath } from "../../core/checkout/registry.js";
 import { serviceResolver } from "../../core/c4/resolve/service.js";
 import type { LoadedDoc } from "../../core/c4/likec4.js";
 import { edgeKey } from "../../core/diff/scope/edges.js";
@@ -68,6 +69,8 @@ const CARRIED: readonly { carries: (code: string) => boolean; by: (docsDir: Docs
   // did not edit the file did not move it — `loam doctor` is where a binary
   // upgrade is noticed, not every map PR that happens to follow one.
   { carries: (code) => code === "agents.stale" || code === "docs.binary-behind", by: (d) => [agentsPath(d)] },
+  // The registry's own findings, and the `repo.unregistered` of each service out of scope (`./fleet/registry.ts`).
+  { carries: (code) => code.startsWith("repo."), by: (d) => [reposPath(d)] },
 ];
 
 /** What the scoped landscape grade needs from the run. */
