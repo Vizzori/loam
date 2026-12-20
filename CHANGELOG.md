@@ -10,10 +10,11 @@ case for a change — the alternative that was rejected, the defect it came from
 generalises — lives where it is maintained: [SCHEMA.md](SCHEMA.md) for the rule,
 [ROADMAP.md](ROADMAP.md) for the priority and its exit criteria, and the commit that landed it._
 
-Two changes since `0.2.0-alpha.22`: standalone JSON Schema documents become contracts beside
+Three changes since `0.2.0-alpha.22`: standalone JSON Schema documents become contracts beside
 OpenAPI and AsyncAPI (the first section below, which states its own codes and what moves on
-upgrade), and six defects found while authoring a real docs repo across two features in flight are
-fixed (the sections after it).
+upgrade), six defects found while authoring a real docs repo across two features in flight are
+fixed (the sections after it), and a use case production no longer runs can be marked dormant,
+with the reason (the last section, which states its own code and payload keys).
 
 The six fixes added one stable code, `delta.element-pending`, and renamed or retired none. They
 added one payload value, an `element` reason in `loam dependencies --json`'s `edges[].reasons`,
@@ -163,6 +164,29 @@ added, and nothing was renamed or retired.
   message names the three places no requirement governs it (the provider's living spec, this
   feature's delta, a feature in flight) and the provider's requirement as the place to add
   `Operations:`.
+
+### Added — a dormant flow: `#dormant` on a use case, with a `Dormant:` line saying why
+
+- A use-case `dynamic view` — fleet, a service's own, or a feature's — can be tagged `#dormant`:
+  the code it draws still exists and production no longer runs it. The reason is a
+  `Dormant: <why, since when, and the evidence>` line in the view's `description`; LikeC4 accepts
+  no `metadata` on a view. The tag opts nothing in and suspends nothing: the flow's hops and tags
+  are graded as before. LikeC4 refuses an undeclared tag, so declare `tag dormant` where the
+  view's other tags are declared — the landscape's `specification` block for a fleet flow and for a
+  model that extends the map. The landscape `loam init` and `loam seed` write is unchanged.
+- One finding code was added, `usecase.dormant-unexplained` (warn, never gates): a `#dormant` flow
+  whose description has no non-empty `Dormant:` line. `loam validate --all` and `--service` report
+  it on living flows, and the feature gate (`--feature`, `loam status <FEAT>`, the archive) on a
+  feature's own `usecases/` and `specs/<svc>/usecases/` flows. `loam explain` answers it.
+- One payload key was added, `dormant` (`{reason}`; `reason` is `null` when no line says why),
+  present only on a dormant flow: in `loam context --json`'s `useCaseSteps[]` and
+  `capabilities[].useCases[]`, `loam delta --json`'s `useCases.flows[]`, `useCases.featureFlows.flows[]`, a
+  hop's `inside.flows[]` and `useCases.redraw[]`, and `loam status <FEAT> --json`'s
+  `useCases.flows[]` and `useCases.featureFlows.flows[]`. The text of all three prints
+  `DORMANT — <reason>` beside the flow. `loam list suites` does not mark one: a dormant flow still
+  counts in its suite and still keeps the promise its tags claim. `loam adopt`'s brief names the new
+  code among its checks. A flow that is not
+  dormant carries exactly the keys it did, and no command, flag or exit code moved.
 
 ## [0.2.0-alpha.22] - 2026-12-09
 

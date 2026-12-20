@@ -452,7 +452,9 @@ const HIDDEN_SNAPSHOT = [
   "spec.repeated-operations", "spec.requirement-id-duplicate", "spec.requirement-id-invalid", "spec.requirement-id-repeated",
   "spec.unknown-directive",
   "subsystem.view-id-collision", "subsystem.views-stale",
-  "usecase.capability-unresolved", "usecase.flow-exists", "usecase.flow-invalid", "usecase.flow-unknown",
+  // `usecase.dormant-unexplained` is hidden on purpose: the reason a dormant
+  // flow owes is evidence about production, not a join the map depends on.
+  "usecase.capability-unresolved", "usecase.dormant-unexplained", "usecase.flow-exists", "usecase.flow-invalid", "usecase.flow-unknown",
   "usecase.obligation-misplaced", "usecase.requirement-modified", "usecase.requirement-unresolved", "usecase.step-contested",
   "usecase.step-unbacked", "usecase.step-unlinked",
   "verify.checklist-forked", "verify.claims-open", "verify.digest-contested", "verify.evidence-token-missing",

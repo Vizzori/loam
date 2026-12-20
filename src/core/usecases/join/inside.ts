@@ -29,6 +29,7 @@ import type { UseCaseScan } from "../fleet.js";
 import type { ViewPlace } from "../place.js";
 import { flowsTouching, type TouchedStep, type TouchedUseCase } from "../touch.js";
 import { hopAnswer, keyId, type HopKey } from "./keys.js";
+import type { Dormancy } from "../dormant/dormant.js";
 
 /** Where a service flow comes from: the service's living documents, or the feature's slot the archive writes over them. */
 export type FlowOrigin = "living" | "feature";
@@ -40,6 +41,8 @@ export interface ServiceFlowClaims {
   file: string;
   origin: FlowOrigin;
   claims: ReadonlySet<string>;
+  /** Present only when the flow is tagged `#dormant` — `dormantKey` in `../dormant/dormant.ts`. */
+  dormant?: Dormancy;
 }
 
 /** A flow inside the hop, and which of its claimed requirements holds the hop's key. */
@@ -48,6 +51,13 @@ export interface InnerFlow {
   file: string;
   origin: FlowOrigin;
   via: string[];
+  /**
+   * Carried from the service flow, present only on a dormant one. Inside a hop
+   * is where it matters most: an implementer reading the hop's inside sees that
+   * the service sequence it unfolds into no longer runs in production, before
+   * redrawing or porting it.
+   */
+  dormant?: Dormancy;
 }
 
 /**
@@ -135,7 +145,8 @@ function insideOf(hop: ParsedStep, scan: Extract<UseCaseScan, { kind: "read" }>,
   const flows = req.flows
     .flatMap((flow): InnerFlow[] => {
       const via = [...flow.claims].filter((id) => wanted.has(id)).sort(compareIds);
-      return via.length === 0 ? [] : [{ id: flow.id, file: flow.file, origin: flow.origin, via }];
+      if (via.length === 0) return [];
+      return [{ id: flow.id, file: flow.file, origin: flow.origin, via, ...(flow.dormant === undefined ? {} : { dormant: flow.dormant }) }];
     })
     .sort((a, b) => compareIds(a.file, b.file) || compareIds(a.id, b.id));
   return { state: "joined", keys: answer.keys, flows };

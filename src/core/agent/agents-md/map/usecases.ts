@@ -193,4 +193,22 @@ export const USECASE_VIEWS = `- Business use cases are \`dynamic view\`s, and \`
   a null one may be confirmed by restating the flow unchanged), and \`loam status\`
   raises the slotted, non-breaking ones as \`next.redraw-flows\`. Nothing is
   stored: the join is read from the documents each time.
+- A flow whose code still exists and that production no longer runs is DORMANT:
+  tag the view \`#dormant\` (declared as \`tag dormant\` where its other tags are)
+  and put a \`Dormant: <why, since when, and the evidence>\` line in its
+  \`description\` — LikeC4 allows no \`metadata\` on a view, so the line is where
+  the reason lives, and the renderer shows both. Only on evidence a person
+  gives you — logs, broker counters, the sender's code: loam never sees
+  production and never checks the claim, and nothing in the code says a flow is
+  unused. A dormant flow is graded exactly like a live one, hop by hop and tag
+  by tag. A tagged flow with no such line is \`usecase.dormant-unexplained\` (warn,
+  never gates), at every scope that grades flows. The reason is that one line;
+  text on the next line is not read. A dormant flow still keeps the promise its
+  tags claim and still counts in its suite (\`loam list suites\` does not mark it).
+  \`dormant\` (\`{reason}\`, \`reason\` null when no line says why) is on it in
+  \`loam context\`'s \`useCaseSteps\` and \`capabilities[].useCases\`, \`loam
+  delta\`'s \`flows\`, \`featureFlows\`, a hop's \`inside.flows\` and \`redraw\`, and
+  \`loam status <FEAT>\`'s \`useCases\`, and the text of all three prints it
+  beside the flow, so read it before porting, extending or redrawing the flow: a
+  dormant one may be one to retire.
 `;

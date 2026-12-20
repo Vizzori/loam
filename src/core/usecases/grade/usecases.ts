@@ -53,6 +53,7 @@ import { capabilityTagFindings } from "./capability-tag.js";
 import { requirementTagFindings } from "./requirement-tag.js";
 import { stepFindings, type StepGrading } from "./steps.js";
 import { viewFile, type ViewPlace } from "../place.js";
+import { dormantFindings } from "../dormant/dormant.js";
 
 /** What the use-case grades run over: the views, the model they are drawn on, and the fleet. */
 export interface UseCaseScope {
@@ -170,6 +171,10 @@ export function useCaseFindings(scope: UseCaseScope): Finding[] {
       forView.push(...requirementTagFindings(view, claims, scope.requirementsOf, scope.place));
     }
     for (const step of view.steps) forView.push(...stepFindings({ view, step }, grading));
+    // A dormant flow is graded like any other, hop by hop: dormancy is a fact
+    // about production, and the code the flow draws still exists. The one thing
+    // it adds is the reason it owes (`../dormant/dormant.ts`).
+    forView.push(...dormantFindings(view, scope.place(view)));
     const file = scope.file(view);
     findings.push(
       ...forView.map((f) => (f.locations === undefined ? { ...f, locations: [{ path: file, role: "primary" as const }] } : f)),

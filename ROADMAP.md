@@ -18,11 +18,11 @@ acceptance tests, and implementation evidence remain ordinary files in repositor
 state inside a service. The CLI is small enough to audit, and every writer — not only archive — now
 commits through a locked, journaled transaction that a crash cannot leave half-applied.
 
-The tree contains **599 TypeScript modules in 191 source packages**, with an acyclic package graph
+The tree contains **601 TypeScript modules in 192 source packages**, with an acyclic package graph
 checked by
 [scripts/package-graph.mjs](https://github.com/Vizzori/loam/blob/main/scripts/package-graph.mjs). The
 CLI exposes **31 commands** from [src/cli.ts](https://github.com/Vizzori/loam/blob/main/src/cli.ts),
-and the suite stands at **232 test files**. Those four counts are deliberately stated OUTSIDE the
+and the suite stands at **233 test files**. Those four counts are deliberately stated OUTSIDE the
 dated snapshot below: each derives from the tree in one readdir, so
 [test/docs-facts.test.ts](https://github.com/Vizzori/loam/blob/main/test/docs-facts.test.ts) grades
 them live and this paragraph cannot quietly trail the code the way its predecessor did.
@@ -289,6 +289,41 @@ and the report ordinal, the pair opening the 2026-09-04 group — landed togethe
 change built as four disjoint workstreams and gated as one; the three before them — the edgeless
 brief, the intra-service use case, and the styling paragraph under the generated views — landed
 together in `0eaa101` the same way.
+
+#### A dormant flow — `#dormant` on a use case, with a `Dormant:` line saying why
+
+**Decided by the maintainer on 2026-12-19.** **The evidence.** A team that keeps one LikeC4 flow
+diagram per service reported checking each flow of a service it was about to rewrite against a day
+of production logs, the broker's counters in Prometheus and the code of the service that should
+have sent the commands: nine of fifteen flows had not run for years, the rewrite ported the six
+that had, and the diagram kept the nine marked unused, with the reason (Habr, article 1120968,
+2026-12-16). loam could not say that. Every graded flow read as a live sequence to every brief, so
+an agent planning a change over such a service carried the dead ones into the work, and
+`useCases.redraw` asked for dead flows to be redrawn.
+
+**The options weighed.** `metadata { dormant '…' }` on the view is what the shape asks for, and
+LikeC4 refuses it — `metadata` inside a `dynamic view` is a parse error at the 1.61.1 pin, as on a
+step. A `dormant.yaml` beside the flows would be a second list of view ids to drift from the
+diagrams, and a reason the renderer never shows. Suspending a dormant flow's grades would let a hop
+that no longer matches the model pass because nobody calls it, while the code it draws still
+exists. A reserved `dormant-` prefix would make dormancy an opt-in, which it is not: it qualifies a
+use case that opted in some other way.
+
+**What landed.** `#dormant` among a use-case view's tags, and a `Dormant: <why, since when, and the
+evidence>` line in its `description` — both visible in the renderer, so the verdict travels with
+the diagram. One warning, `usecase.dormant-unexplained`, for the tag without the line, at every
+scope that grades flows; the flow's other grades are untouched. One payload key, `dormant:
+{reason}`, on a dormant flow in the lists of `loam context`, `loam delta` (the fleet and feature
+flows, each hop's inside, `redraw`) and `loam status <FEAT>` — and a `DORMANT — <reason>` line
+beside the flow in the text of all three. The claim is authored and never
+checked; loam sees no production, and the agent pages say to mark a flow only on evidence a person
+gives.
+
+**Left open, on purpose.** The landscape `loam init` and `loam seed` write does not declare
+`tag dormant`: a changed stub must be frozen as a new legacy generation so `loam seed` still
+recognises an untouched map, and one declaration line is cheaper for the fleet that needs it. No
+listing answers "which flows are dormant" across the fleet, `keptBy` still counts a dormant flow as
+keeping its promise, `loam list suites` still counts its services, and nothing reads production evidence — each waits for a reader who needs it.
 
 #### Standalone JSON Schema documents are contracts — `schemas/<name>.schema.json`
 

@@ -1285,6 +1285,49 @@ governs — and keep a business journey that happens to cross it as a flow of it
   the flow beside the model that shows how keeps that requirement with `#req-<Requirement-ID>`.
   The view stays a use case and its hops are graded.
 
+**A flow production no longer runs is dormant: `#dormant` on the view, and a `Dormant:` line
+saying why.** A diagram that keeps every flow it ever drew reads, to every brief, as a set of live
+business sequences — and before a rewrite, a team that checked a service's fifteen flows against
+production found nine nobody had triggered in years. Marked, with the reason, the next reader does
+not re-derive the verdict, and an agent planning work over the service does not port what nobody
+runs. The mark is `#dormant` among the view's tags; the reason is a line of its `description`:
+
+```likec4
+dynamic view uc_process_return {
+  #req-RET-PROCESS #dormant
+  title 'Process a return'
+  description '
+    Refunds a returned order and restocks it.
+    Dormant: the shop stopped sending ReturnCommand in 2023-04 (a day of prod logs and the broker counters, 2026-12-17)
+  '
+  ...
+}
+```
+
+- **A tag plus a line, because LikeC4 offers nothing else on a view.** `metadata` inside a `dynamic
+  view` is a parse error, as on a step. The line is read like a requirement's body lines: its own
+  line, leading space ignored, the key matched without regard to case; the first non-empty one is
+  the reason, and text wrapped onto the next line is not read. `tag dormant` is declared where the view's other tags are — LikeC4 refuses an
+  undeclared tag.
+- **The tag is the only switch, and it opts nothing in.** `dormant` is not a reserved prefix: a view
+  is a use case through `#cap-`, `#req-`, `#suite-` or `#obl-` as before, and a `Dormant:` line on
+  a view without the tag is prose.
+- **Dormancy suspends no grade.** The code the flow draws still exists, so its hops are held to the
+  model and its tags resolved exactly as a live flow's are. Dormancy is a fact about production,
+  which loam never sees: it is an authored claim with the evidence its author names, never checked
+  and never upgraded — the same footing as `attested` in the verification record. So a dormant flow
+  still keeps the promise its tags claim (no `capability.requirement-unrealized`) and still counts in
+  its suite: `loam list suites` lists its services among those that must be up, and does not mark it.
+- `usecase.dormant-unexplained` (**warning**, never gates) is a `#dormant` flow with no non-empty
+  `Dormant:` line — at fleet scope, at service scope, and in the feature gate for a feature's own
+  `usecases/` and `specs/<svc>/usecases/` flows.
+- These lists carry **`dormant: {reason}`** on a dormant flow (`reason` is `null` when no line says
+  why) and nothing on any other: `loam context`'s `useCaseSteps` and `capabilities[].useCases`, `loam
+  delta`'s `useCases.flows`, `featureFlows`, the `flows` of each hop's `inside` and `redraw`, and
+  `loam status <FEAT>`'s `useCases.flows` and `useCases.featureFlows`. The text view of each prints
+  `DORMANT — <reason>` beside the flow. A dormant flow a feature makes untrue may be one to retire rather than
+  redraw: the slot's comments-only document retires it, as any other.
+
 **The fleet's domain vocabulary lives in `glossary/<term>.md`** — one FILE per term, nesting allowed
 (`glossary/payments/authorization.md` is the term `payments/authorization`), and no `glossary.yaml`
 anywhere. A definition is prose, and the rule this settles is general: an entry with prose gets a
