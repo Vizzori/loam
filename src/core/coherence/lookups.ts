@@ -24,7 +24,14 @@ import { type PathableService } from "../kernel/ids/service.js";
 import { featureSpecPaths } from "../repo/paths.js";
 import { operations } from "../openapi/doc.js";
 import { locateServicePaths } from "../repo/service-target.js";
-import { activeOpAdditions, activeOpGovernors } from "./pending.js";
+import {
+  activeOpAdditions,
+  activeOpCaller,
+  activeOpGovernors,
+  activeSpecOwner,
+  type OperationCaller,
+  type PendingOperation,
+} from "./pending.js";
 import { parseRequirements } from "../document/parse.js";
 import { type Requirement } from "../document/spec.js";
 import type { FleetContext } from "../fleet-context.js";
@@ -33,8 +40,12 @@ import { type DeltaScope } from "./declared.js";
 /** What the checks may ask lazily — fleet questions, plus the deprecation pair. */
 export interface Lookups {
   governedByLivingSpec(service: PathableService, op: string): Promise<boolean>;
-  definedElsewhere(service: string, op: string): Promise<string | undefined>;
+  definedElsewhere(service: string, op: string): Promise<PendingOperation | undefined>;
   governedInFlight(service: string, op: string): Promise<string | undefined>;
+  /** Which feature in flight adds an edge calling (service, op) — wording only (pending.ts says why). */
+  calledInFlight(service: string, op: string): Promise<OperationCaller | undefined>;
+  /** Which feature in flight carries requirements for this service — wording only, likewise. */
+  describedInFlight(service: string): Promise<string | undefined>;
   deprecatedInLiving(service: PathableService, op: string): Promise<boolean>;
   undeprecatedByFeature(service: PathableService, op: string): Promise<boolean>;
 }
@@ -65,8 +76,8 @@ export function coherenceLookups(scope: DeltaScope, context?: FleetContext): Loo
     // axis already grades the same shape as a warn (delta.modified-pending). Lazy
     // like delta.ts's activeAdditions — the common case (op resolves) never pays
     // for the fleet scan.
-    let inFlightOps: Map<string, string> | null = null;
-    const definedElsewhere = async (service: string, op: string): Promise<string | undefined> => {
+    let inFlightOps: Map<string, PendingOperation> | null = null;
+    const definedElsewhere = async (service: string, op: string): Promise<PendingOperation | undefined> => {
       inFlightOps ??= await activeOpAdditions(docsDir, featureId, context);
       return inFlightOps.get(`${service} ${op}`);
     };
@@ -79,6 +90,12 @@ export function coherenceLookups(scope: DeltaScope, context?: FleetContext): Loo
       inFlightGovernors ??= await activeOpGovernors(docsDir, featureId, context);
       return inFlightGovernors.get(`${service} ${op}`);
     };
+
+    // Uncached on purpose: each is asked once per finding, and the documents it
+    // reads are the context's to remember.
+    const calledInFlight = (service: string, op: string): Promise<OperationCaller | undefined> =>
+      activeOpCaller({ docsDir, exclude: featureId }, service, op, context);
+    const describedInFlight = (service: string): Promise<string | undefined> => activeSpecOwner(docsDir, featureId, service, context);
 
     // What the LIVING provider contracts mark `deprecated: true`, read lazily
     // per service. Living only, on purpose: the feature's own openapi delta
@@ -113,5 +130,5 @@ export function coherenceLookups(scope: DeltaScope, context?: FleetContext): Loo
       }
       return set.has(op);
     };
-  return { governedByLivingSpec, definedElsewhere, governedInFlight, deprecatedInLiving, undeprecatedByFeature };
+  return { governedByLivingSpec, definedElsewhere, governedInFlight, calledInFlight, describedInFlight, deprecatedInLiving, undeprecatedByFeature };
 }

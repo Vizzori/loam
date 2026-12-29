@@ -26,7 +26,8 @@ import { authoringIssues } from "./authoring/scaffold.js";
 import { droppedHealthCoverage } from "./covers/health.js";
 import { mergeRefusalIssues } from "./specification/unmerged.js";
 import { unreadableTopologyIssues } from "./topology/read.js";
-import { undefinedCallRemedy, undefinedGovernedRemedy } from "./calls/remedy.js";
+import { pendingCallNote, undefinedCallRemedy, undefinedGovernedRemedy } from "./calls/remedy.js";
+import { unconsumedOperationIssues } from "./calls/unconsumed.js";
 import { glossaryDeltaIssues } from "../glossary/delta.js";
 import { featureFlows, flowDeltaIssues, USECASE_SUBDIR } from "../usecases/delta/flows.js";
 import { deploymentDeltaIssues, featureDeployments } from "../deployment/delta.js";
@@ -213,7 +214,8 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
     if (arrived.length === 0) continue;
     issues.push(...revivedOperations(svc, arrived, await retired()));
   }
-  const { governedByLivingSpec, definedElsewhere, governedInFlight, deprecatedInLiving, undeprecatedByFeature } = coherenceLookups(scope, context);
+  const lookups = coherenceLookups(scope, context);
+  const { governedByLivingSpec, definedElsewhere, governedInFlight, deprecatedInLiving, undeprecatedByFeature } = lookups;
 
   // --- taking an operation out of the contract while the fleet still calls it ---
   // ./consumed/operations.ts owns the gate; the index is built here because
@@ -232,7 +234,7 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
       if (available.includes(op)) continue;
       const other = await definedElsewhere(svc, op);
       if (other !== undefined) {
-        issues.push({ severity: "warn", code: "spec-api.op-pending", message: `requirement in ${svc} governs '${op}', defined by in-flight ${other} — archive it first` });
+        issues.push({ severity: "warn", code: "spec-api.op-pending", message: `requirement in ${svc} governs '${op}', defined by in-flight ${other.feature} — archive it first` });
         continue;
       }
       issues.push({ severity: "error", code: "spec-api.op-undefined", message: `requirement in ${svc} governs '${op}', not defined in ${svc}'s OpenAPI${undefinedGovernedRemedy(docsDir, featureDir, svc)}` });
@@ -287,9 +289,9 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
       issues.push({ severity: "error", code: "c4-api.op-removing", message: `${svcOf(r.source)} builds new consumption on '${r.op}', which this feature removes from ${target}` });
     } else if (!available.includes(r.op)) {
       const other = await definedElsewhere(target, r.op);
-      definedInFlight = other;
+      definedInFlight = other?.feature;
       if (other !== undefined) {
-        issues.push({ severity: "warn", code: "c4-api.op-pending", message: `${svcOf(r.source)} calls '${r.op}' on ${target}, defined by in-flight ${other} — archive it first` });
+        issues.push({ severity: "warn", code: "c4-api.op-pending", message: `${svcOf(r.source)} calls '${r.op}' on ${target}, defined by in-flight ${other.feature} — archive it first${pendingCallNote(other)}` });
       } else {
         issues.push({ severity: "error", code: "c4-api.op-undefined", message: `${svcOf(r.source)} calls '${r.op}' on ${target}, but ${target}'s OpenAPI does not define it (contract broken)${pathable === undefined ? "" : undefinedCallRemedy(docsDir, featureDir, target, svcNames.some((s: string) => s === target))}` });
       }
@@ -321,12 +323,8 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
     }
   }
 
-  // W2: API -> C4 — every operation the feature adds should be consumed by an edge onto ITS service (keyed as governance above is).
-  for (const [svc, ops] of featureApiOps) {
-    for (const op of ops) {
-      if (consumedAt.get(svc)?.has(op) !== true) issues.push({ severity: "warn", code: "api.op-unconsumed", message: `operation '${op}' is added to ${svc}'s contract, but no architecture edge consumes it there (provider-only or unmodeled)` });
-    }
-  }
+  // W2: API -> C4 — every operation the feature adds should be consumed by an edge onto ITS service (./calls/unconsumed.ts).
+  issues.push(...(await unconsumedOperationIssues({ added: featureApiOps, consumedAt, calledInFlight: lookups.calledInFlight })));
 
   // W3: a new service should carry a requirement delta. "New service" is the
   // fleet census's reading of the map this merge leaves (../c4/resolve/systems.ts):
@@ -346,7 +344,8 @@ export async function featureCoherence(request: CoherenceRequest): Promise<Issue
     const svc: string = elementService(e);
     if (e.kind !== "softwareSystem" || svcNames.some((n) => n === svc)) continue;
     if ((await readDeltaSystem(e, systems)) !== "service") continue;
-    issues.push({ severity: "warn", code: "service.no-requirement-delta", message: `new service ${svc} has no requirement delta under specs/` });
+    const owner = await lookups.describedInFlight(svc);
+    issues.push({ severity: "warn", code: "service.no-requirement-delta", message: `new service ${svc} has no requirement delta under ${owner === undefined ? "specs/" : `this feature's specs/ — in-flight ${owner} carries it (specs/${svc}/), so archived before ${owner} this feature lands ${svc} with no requirement`}` });
   }
 
   // An explicit `metadata { service '<id>' }` binding, held to the same grammar

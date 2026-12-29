@@ -1,5 +1,7 @@
 /**
- * What the two `op-undefined` findings tell the author to write, and where.
+ * What the findings about a called operation tell the author to do: the two
+ * `op-undefined` ones what to write, and where, and `c4-api.op-pending` what the
+ * wait will bring (`pendingCallNote`, which carries its own reason).
  *
  * `c4-api.op-undefined` and `spec-api.op-undefined` used to stop at the fact —
  * "<svc>'s OpenAPI does not define it" — and a FEAT-130 walk could not tell
@@ -15,6 +17,7 @@
  */
 import { repoPath } from "../../envelope/json.js";
 import type { DocsDir, FeatureDir } from "../../kernel/ids/dirs.js";
+import type { PendingOperation } from "../pending.js";
 
 /** The tail of `c4-api.op-undefined`: the contract delta that adds the op, and what creating it owes. */
 export function undefinedCallRemedy(docsDir: DocsDir, featureDir: FeatureDir, target: string, touched: boolean): string {
@@ -32,4 +35,19 @@ export function undefinedGovernedRemedy(docsDir: DocsDir, featureDir: FeatureDir
     `\`Operations:\` names ${svc}'s OWN operations: if it is one ${svc} calls on another service, govern it on ` +
     `that service's requirement — the edge already records the call, and ${svc}'s arch.spec.md may name it as a dependency`
   );
+}
+
+/**
+ * The tail of `c4-api.op-pending` when the operation waited for is deprecated in
+ * the contract that will bring it.
+ *
+ * `c4-api.op-deprecated` reads the LIVING contract, so the author was told
+ * "archive it first" and nothing more, and learned the operation was on its way
+ * out only once the wait was over (a real fleet, 2026-12-30: two operations
+ * that answer 501, kept in a contract until their callers go).
+ */
+export function pendingCallNote(op: PendingOperation): string {
+  return op.deprecated
+    ? `. ${op.feature}'s contract already marks it deprecated, so this is new consumption of an operation on its way out: prefer the replacement operation`
+    : "";
 }

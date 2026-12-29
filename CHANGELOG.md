@@ -10,14 +10,15 @@ case for a change — the alternative that was rejected, the defect it came from
 generalises — lives where it is maintained: [SCHEMA.md](SCHEMA.md) for the rule,
 [ROADMAP.md](ROADMAP.md) for the priority and its exit criteria, and the commit that landed it._
 
-Six changes since `0.2.0-alpha.22`: standalone JSON Schema documents become contracts beside
+Seven changes since `0.2.0-alpha.22`: standalone JSON Schema documents become contracts beside
 OpenAPI and AsyncAPI (the first section below, which states its own codes and what moves on
 upgrade), six defects found while authoring a real docs repo across two features in flight are
 fixed (the six sections after it), defects met walking one feature through loam in Ukrainian are
 fixed (the five sections after those, through the `loam diff` one), traps a team fell into on that
 same walk are fixed (the sections after those), a use case production no longer runs can be
 marked dormant, with the reason (the dormant-flow section, which states its own code and payload
-keys), and the docs repo can state where each service's code is checked out, in
+keys), four warnings name the other feature in flight that holds what they miss (the section on
+naming the other feature, which adds no code, flag or payload key), and the docs repo can state where each service's code is checked out, in
 `architecture/repos.yaml` (the `repos.yaml` section, which states its own command, codes and what
 moves on upgrade). The last section corrects WORKFLOW's OpenCode permission rule.
 
@@ -593,6 +594,28 @@ the `landscape` target, where the run used to grade nothing.
   counts in its suite and still keeps the promise its tags claim. `loam adopt`'s brief names the new
   code among its checks. A flow that is not
   dormant carries exactly the keys it did, and no command, flag or exit code moved.
+
+### Changed — a warning names the other feature in flight that holds what this one lacks
+
+- Two features in flight over one new service each draw a box the other one describes, and four
+  warnings reported as missing what the feature beside them carried. They still fire, with the same
+  code and severity, because a feature is graded on what it merges itself; the message now names the
+  other feature.
+  - `api.op-unconsumed` names the feature that draws the call, and the calling service.
+  - `service.no-requirement-delta` names the feature whose `specs/<service>/` holds a `spec.md` or
+    an `arch.spec.md`, and says what archiving this one first would leave.
+  - `c4.uncovered` names the feature and the document whose ADDED or MODIFIED requirement covers
+    the same service, or the edge between the same two services. The match is by service name, never
+    by element id, which is each delta's own spelling.
+  - `obligation.unapplied` names the features whose archive would place the obligation on the fleet
+    map, and keeps "a decision that was reversed" for the ones nobody places. A tag the archive
+    routes into a service's own model is not counted, since the axis reads the map alone. `details`
+    still lists every id.
+- `c4-api.op-pending` says when the feature that will bring the operation already marks it
+  `deprecated: true`. `c4-api.op-deprecated` reads the living contract, so it said so only after the
+  archive.
+- When no other feature in flight has a part in it, each message is the one it was. No code, flag,
+  exit code or payload key changed.
 
 ### Added — `architecture/repos.yaml`: the docs repo can say where each service's code is checked out
 

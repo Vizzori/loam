@@ -30,6 +30,7 @@ import { FleetContext } from "../../core/fleet-context.js";
 import { ACTOR_KINDS, EXTERNAL_TAG } from "../../core/vocabulary/maturity.js";
 import { coversUnknownFindings } from "./checks/requirements.js";
 import { deltaSpelledCovers, mergedMapOf, survivingEdgeCover, survivingElementCover } from "./coverage/covers-after.js";
+import { coversInFlight, type CoveredElsewhere } from "./coverage/in-flight.js";
 import type { DocsDir, FeatureDir } from "../../core/kernel/ids/dirs.js";
 
 /** One feature delta's architecture, and everything needed to decide what in it is new. */
@@ -181,6 +182,14 @@ export async function deltaArchCoverage(delta: DeltaArch): Promise<Finding[]> {
     (base?.relationships ?? []).map((r) => edgeKey(baseSvcOf!(r.source), baseSvcOf!(r.target))),
   );
 
+  // Who else covers it: asked only of an object already found uncovered here,
+  // and only for what the message says (./coverage/in-flight.ts).
+  const others = coversInFlight(docsDir, featureId, fleet);
+  const lacks = (other: CoveredElsewhere | undefined): string =>
+    other === undefined
+      ? "but no arch requirement covers it — add"
+      : `but no arch requirement of this feature covers it — in-flight ${other.feature}'s does (${other.document}). For an obligation this feature brings itself, add`;
+
   for (const e of taggedEls) {
     if (ACTOR_KINDS.has(e.kind.toLowerCase()) || e.tags.includes(EXTERNAL_TAG) || groupsServices(e, elements, known)) continue;
     if (baseIds.has(e.id) || baseServices.has(elementService(e))) continue;
@@ -189,11 +198,15 @@ export async function deltaArchCoverage(delta: DeltaArch): Promise<Finding[]> {
     // merge gives an element is the one the hint below recommends.
     const cover = await survivingElementCover(e, { svcOf, known }, merged);
     if (activeCovers.some((c) => c.form === "element" && c.id === cover)) continue;
+    // Only of a box that stands for its service: a container is titled as its
+    // author likes, and one titled like somebody else's service is not it.
+    const service = elementService(e);
+    const other = svcOf(e.id) === service ? await others.element(service) : undefined;
     findings.push({
       severity: "warn",
       code: "c4.uncovered",
       subject: elementService(e),
-      message: `delta adds '${e.title}' (${e.id}) but no arch requirement covers it — add 'Covers: ${cover}' to a specs/<svc>/arch.spec.md delta, or its architectural obligations ship unchecked`,
+      message: `delta adds '${e.title}' (${e.id}) ${lacks(other)} 'Covers: ${cover}' to a specs/<svc>/arch.spec.md delta${other === undefined ? ", or its architectural obligations ship unchecked" : ""}`,
     });
   }
   for (const r of taggedRels) {
@@ -203,7 +216,7 @@ export async function deltaArchCoverage(delta: DeltaArch): Promise<Finding[]> {
       severity: "warn",
       code: "c4.uncovered",
       subject: svcOf(r.target),
-      message: `delta adds edge ${svcOf(r.source)} → ${svcOf(r.target)} ("${r.title ?? ""}") but no arch requirement covers it — add 'Covers: ${survivingEdgeCover(r, svcOf)}' to a specs/<svc>/arch.spec.md delta`,
+      message: `delta adds edge ${svcOf(r.source)} → ${svcOf(r.target)} ("${r.title ?? ""}") ${lacks(await others.edge(svcOf(r.source), svcOf(r.target)))} 'Covers: ${survivingEdgeCover(r, svcOf)}' to a specs/<svc>/arch.spec.md delta`,
     });
   }
 

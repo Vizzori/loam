@@ -1294,7 +1294,9 @@ says it is met, with a scenario proving it.
 The file is the axis's opt-in and a fleet without one hears nothing. With one, four grades:
 `obligation.unknown` (error) for a tag no declaration answers, `obligation.unapplied` (warn) for a
 declaration no tag applies — the same asymmetry `permissions.unknown`/`permissions.unenforced`
-carry, because a typo reads like a rule while an unadopted word is an honest state —
+carry, because a typo reads like a rule while an unadopted word is an honest state; where a feature
+in flight would place the obligation on the map, the message names it, read from the merge its
+archive would make, so a tag that merge routes into a service's own model does not count —
 `obligation.uncovered` (warn) for a tagged object no living requirement covers, and
 `obligation.adr-missing` (error) for an `adr:` naming no file. `obligation.invalid` suspends the
 family, as the other two vocabularies' invalid states do. An obligation id **is** its tag suffix, so
@@ -2362,7 +2364,12 @@ the source for tests.
   which only the other feature's archive clears — and names each one it overrode. An operation that is missing from the provider's
   OpenAPI but defined by another feature still in flight is graded down to a warning
   (`spec-api.op-pending` / `c4-api.op-pending`) naming that feature — archive it first — because the
-  fix is ordering, not authoring.
+  fix is ordering, not authoring. `c4-api.op-pending` also says when that feature's contract already
+  marks the operation `deprecated: true`. Three advisory warnings about something this feature does
+  not carry stand whatever another feature in flight does, since a feature is graded on what it
+  merges itself, but they name that feature: `api.op-unconsumed` when it draws the call,
+  `service.no-requirement-delta` when it holds the service's requirements, and `c4.uncovered` when
+  its requirement covers the same service or edge.
 - **`loam unarchive <FEAT>`** takes an archive back: it restores the living docs and re-opens the
   feature, and names any generated views file the restore left behind the tree (`staleViews`).
 - **A document the merge CREATES** — a new service's `spec.md` or `arch.spec.md`, a capability's

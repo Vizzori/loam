@@ -51,6 +51,7 @@ import { type Finding } from "../../../../core/vocabulary/report.js";
 import { FleetContext } from "../../../../core/fleet-context.js";
 import type { DocsDir } from "../../../../core/kernel/ids/dirs.js";
 import { coverageObjects, taggedObjects, type Covered } from "./applied.js";
+import { placedInFlight, unappliedMessage } from "./in-flight.js";
 
 export interface ObligationCheck {
   docsDir: DocsDir;
@@ -141,13 +142,13 @@ export async function obligationFindings(check: ObligationCheck): Promise<Findin
 
   const unapplied = [...vocabulary.byId.keys()].filter((id) => !applied.has(id)).sort();
   if (unapplied.length > 0) {
+    // Read only for an obligation the living map lacks: the clean path stages
+    // no feature. `details` stays every id, waiting or not — a script reads it.
+    const placed = await placedInFlight({ docsDir: check.docsDir, unapplied, known, fleet: check.fleet });
     findings.push({
       severity: "warn",
       code: "obligation.unapplied",
-      message:
-        `landscape: ${unapplied.length} declared obligation(s) that no \`#${OBLIGATION_TAG_PREFIX}\` tag applies anywhere on the fleet map — ` +
-        "either a decision that was reversed and left its word behind, or one nobody has placed yet. " +
-        "Tag the elements and edges it governs, or drop the declaration; a vocabulary is worth what cites it.",
+      message: unappliedMessage(unapplied, placed),
       details: unapplied,
     });
   }
